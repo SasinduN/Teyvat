@@ -58,7 +58,8 @@ this file or anywhere else in git.
 | BT | The client's logo, three colour themes, the new font mix (`docs/plans/brand-themes.md`): PR A the logo and fonts (colours stay Emerald); PR B the themes and the admin picker | done (#72, #73) |
 | CI2 | CI's Postgres image from the Actions cache, pinned by digest (`PG_IMAGE_DIGEST`), pulled from three registries only on a miss: no more runs lost to pull limits | done (#74) |
 | AP | Admin → Appearance (handoff Task 7): the theme picker as a top-bar panel, plus a default mode for first visits (`site_settings.default_mode`, 0033) | done (#76) |
-| BE | Booking emails (handoff Task 13): the traveller and the business get separate ones (0034), several `NOTIFY_EMAIL_TO` addresses, Admin → Bookings' Delete | in review |
+| BE | Booking emails (handoff Task 13): the traveller and the business get separate ones (0034), several `NOTIFY_EMAIL_TO` addresses, Admin → Bookings' Delete | done (#80) |
+| LP | Legal pages (handoff Task 13): `/privacy` and `/terms`, drafts hidden in production until the client's questions are answered | in review |
 
 Update the Status column when a phase lands.
 
@@ -487,6 +488,13 @@ Update the Status column when a phase lands.
   - Internal links (`browser-links`): a tour links each stop whose destination is published and
     its published categories; a category lists "Places on these tours" (at most six); a
     destination "Tours that visit <name>" (at most four) and When to go. Only published targets.
+  - **Legal pages** (`/privacy`, `/terms`; `shared/legal/`, `server/src/legal.ts`): the text is in
+    the repo and changes by PR. While it has a `{ confirm: … }` question (or `CLIENT TO CONFIRM`
+    typed anywhere) it's a draft: in production the page and `GET /api/legal/:page` are 404s, with
+    no footer link; elsewhere it's readable and `noindex`. Only the server imports the texts, so a
+    draft is never in the public JavaScript. A URL in Admin → Settings wins in the footer. **A change
+    to what's collected, stored, deleted or sent elsewhere changes `privacy.ts` in the same PR.**
+    `legal.test`, `browser-legal`.
   - `GET /llms.txt` (llmstxt.org) is Markdown built per request from the
     published rows and `paths`, like the sitemap, and only when
     `SITE_INDEXABLE` is true. Row text goes through `markdownText`.

@@ -51,6 +51,7 @@ const PAGES = [
   '/booking',
   '/about',
   '/photo-credits',
+  '/privacy',
   '/wishlist',
   '/no-such-page'
 ];

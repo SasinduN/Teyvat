@@ -29,6 +29,7 @@ import type {
 import { pool } from '../db';
 import { publicImageCredits } from '../media/credits';
 import { asyncRoute } from '../http';
+import type { LegalSite } from '../legal';
 import { sendText } from '../compress';
 import { publicStopsByTour } from '../tour-stops';
 import { publicCategoryIdsByTour } from '../tour-categories';
@@ -154,6 +155,7 @@ contentRouter.get(
     const photoSets = await loadPhotoSets(pool);
     const { resolvedPhoto, publicPhoto, publicGallery, photoStoryLocation, photoStoryCopy } = photoResolver(photoSets);
 
+    const legal = req.app.locals.legal as LegalSite;
     const payload: SiteContentPayload = {
       destinations: destinations.map(withoutRating),
       attractions,
@@ -174,7 +176,10 @@ contentRouter.get(
       siteSettings,
       imageCredits,
       photoSets,
-      features: { bookings: req.app.locals.bookings === true }
+      features: {
+        bookings: req.app.locals.bookings === true,
+        legal: { privacy: legal.state.privacy === 'published', terms: legal.state.terms === 'published' }
+      }
     };
 
     // Pin existing destination covers to their verified places; restore other

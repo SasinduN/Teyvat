@@ -59,6 +59,8 @@ export const PAGE_NAMES = {
   journal: 'Journal',
   whenToGo: 'When to go',
   photoCredits: 'Photo Credits',
+  privacy: 'Privacy Policy',
+  terms: 'Terms of Service',
   unsubscribe: 'Unsubscribe',
   wishlist: 'Your wishlist',
   booking: 'Book Your Ride',
@@ -82,6 +84,8 @@ export const PAGE_DESCRIPTIONS = {
   journal: 'Local travel stories, practical guides and photographic moments from across Sri Lanka.',
   whenToGo: 'Pick a month to see which places in Sri Lanka suit it, and how the two monsoons move around the island.',
   photoCredits: 'The photographers behind the pictures on this site, and the licences their work is shared under.',
+  privacy: 'What we collect when you use this site, how long we keep it, and how to have it deleted.',
+  terms: 'How enquiries, booking requests and prices work before you travel with us.',
   unsubscribe: 'Stop receiving our newsletter.',
   wishlist: 'The places, experiences and tours you saved.',
   booking: 'Choose your pickup, destination, and travel details for a comfortable journey across Sri Lanka.',
@@ -147,7 +151,11 @@ export const META_DESCRIPTIONS: Partial<Record<PageName, string>> = {
   whenToGo:
     'The best time to visit Sri Lanka, month by month: pick a month to see which places suit it, and how the two monsoons move around the island.',
   photoCredits:
-    'Who took the photographs of Sri Lanka on this site, and the licence each one is shared under, with a link to the original where there is one.'
+    'Who took the photographs of Sri Lanka on this site, and the licence each one is shared under, with a link to the original where there is one.',
+  privacy:
+    'What this site collects when you send an enquiry, a booking request or sign up for emails, who handles it, how long we keep it, and how to have it deleted.',
+  terms:
+    'The terms for planning a Sri Lanka trip or ride with us: when a request becomes a confirmed booking, how prices are agreed, and what happens if plans change.'
 };
 
 /** A fixed page's meta description: META_DESCRIPTIONS, else its header's subtitle. */
@@ -166,6 +174,8 @@ export const CRUMB_NAMES = {
   journal: 'Journal',
   whenToGo: 'When to go',
   photoCredits: 'Photo Credits',
+  privacy: 'Privacy Policy',
+  terms: 'Terms of Service',
   wishlist: 'Wishlist',
   unsubscribe: 'Unsubscribe'
 } as const;

@@ -106,8 +106,11 @@ off in a pull request, so the history shows when each was done.
       spam 30 days). **It must also cover the newsletter:** the address
       and when it was given are kept until the subscriber unsubscribes
       (which deletes it), and its rate limit keeps IP addresses for 24 hours
-      (README, "Newsletter"). The Footer's consent line links to it. Publish all three
-      and set their URLs in *Admin → Settings*.
+      (README, "Newsletter"). The Footer's consent line links to it.
+      **Drafted:** `/privacy` and `/terms` (`shared/legal/`). Each stays a 404 in
+      production until its last `[CLIENT TO CONFIRM]` question is answered in the
+      text; then it's published and the footer links it. A URL in *Admin →
+      Settings* wins over ours. Sustainability still needs a page and its URL.
       **Blocks:** go-live, since the site collects personal data. **Who:**
       Owner (legal review advised) + content editor.
 - [ ] **13. Real contact details** in *Admin → Settings*: postal address,

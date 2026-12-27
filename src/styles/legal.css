@@ -1,0 +1,10 @@
+/* The legal pages (/privacy, /terms): one column of text at a reading width. Tokens only. */
+.te-legal { max-width: var(--reading-measure); margin-inline: auto; color: var(--text-primary); line-height: 1.7; }
+.te-legal > * + * { margin-top: 1rem; }
+.te-legal > section { margin-top: 2.5rem; scroll-margin-top: calc(var(--header-height) + 1rem); }
+.te-legal > section > * + * { margin-top: .875rem; }
+.te-legal h2 { color: var(--brand-primary); }
+.te-legal ul { padding-inline-start: 1.25rem; list-style: disc; }
+.te-legal li + li { margin-top: .5rem; }
+.te-legal-draft, .te-legal-confirm { padding: .875rem 1rem; border: 1px solid var(--border-strong); border-radius: .5rem; background: var(--background-secondary); }
+.te-legal-confirm { border-style: dashed; }
