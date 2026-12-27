@@ -88,7 +88,8 @@ off in a pull request, so the history shows when each was done.
 
       **Blocks:** go-live. **Who:** Cloudflare admin + developer.
 - [ ] **10. Verify a sending domain in Resend.** Then set `NOTIFY_EMAIL_FROM`
-      to an address on it, and add other recipients if you want them. Until
+      to an address on it, and add other recipients if you want them
+      (`NOTIFY_EMAIL_TO`, separated by commas). Until
       then, alert emails only reach the Resend account's own address.
       **Blocks:** alert emails to anyone else. **Who:** DNS admin + owner.
 - [ ] **11. Raise HSTS** from one day to a year

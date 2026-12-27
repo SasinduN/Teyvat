@@ -33,6 +33,7 @@
 | `0031_tour_drafts.sql` | `tours.best_months` (months 1 to 12, empty by default); `content_imports` may record tours (`npm run content:import`'s drafts) |
 | `0032_site_palette.sql` | `site_settings.palette` (`sunset`, the default, `emerald` or `ocean`): the site's colour theme |
 | `0033_site_default_mode.sql` | `site_settings.default_mode` (`light`, the default, `dark` or `auto`): what a first-time visitor sees |
+| `0034_booking_email_audience.sql` | `booking_notifications.audience` (`traveller` or `business`): each reader's email is its own outbox row, sent and retried apart |
 
 **Where the rules live.** There is no row-level security: every connection is
 the API's single database role. Rules are enforced in two layers:

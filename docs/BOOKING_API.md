@@ -37,6 +37,7 @@ from the guest, or any property the schema doesn't name.
 | `GET /api/admin/bookings?status=&offset=` | staff | 50 a page, filtered by status, with `nextOffset`. |
 | `GET /api/admin/bookings/:id` | staff | One request, with its history. |
 | `PATCH /api/admin/bookings/:id` | staff, same origin | `{ version, status }` along the lifecycle. Confirming needs a future departure and a category with room; completing needs the trip to be over. |
+| `DELETE /api/admin/bookings/:id` | staff, same origin | Permanent, any status: the request, its history and its waiting emails. 204. |
 | `GET /api/admin/booking-vehicles` | staff | The categories. |
 | `PUT /api/admin/booking-vehicles/:id` | staff, same origin | A category; taking requests needs a real passenger capacity. |
 

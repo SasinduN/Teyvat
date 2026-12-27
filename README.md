@@ -371,7 +371,9 @@ contact details and the places sent (GPS coordinates only if the traveller
 pressed the button), seen by admins and, for 30 days, by the browser that
 sent them. Requests that ended (completed, declined, cancelled) are deleted
 12 months after their last change; open ones stay until staff close them. The
-rate limits keep IP addresses for 24 hours. Status emails go through Resend.
+rate limits keep IP addresses for 24 hours. Staff can delete a request at any
+time (*Admin → Bookings*), with its history and waiting emails. Status emails go
+through Resend, a separate one each to the traveller and to `NOTIFY_EMAIL_TO`.
 
 ---
 
@@ -516,7 +518,7 @@ point-in-time recovery).
 | `NPM_CONFIG_PRODUCTION` | `false` (otherwise `npm ci` skips the build tools) |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL` | image uploads: all five or none |
 | `R2_PREVIOUS_PUBLIC_BASE_URL` | only during a move of R2: the old base, still allowed for images (`docs/runbooks/move-r2-to-client.md`) |
-| `RESEND_API_KEY`, `NOTIFY_EMAIL_TO` (+ optional `NOTIFY_EMAIL_FROM`) | new-enquiry emails |
+| `RESEND_API_KEY`, `NOTIFY_EMAIL_TO` (+ optional `NOTIFY_EMAIL_FROM`) | new-enquiry emails, and booking emails while bookings are on. `NOTIFY_EMAIL_TO` takes several addresses, separated by commas |
 | `PUBLIC_SITE_URL` | the public `https://` origin, for canonical links, share previews, the sitemap, `llms.txt` and the email's link; a page asked for on any other host (www, `*.up.railway.app`) gets a 301 to it, `/api/*` never (unset: each request's host, no redirect) |
 | `SITE_INDEXABLE` | `true` opens the site to search engines (and serves `/sitemap.xml` and `/llms.txt`); anything else keeps them out (launch checklist item 21) |
 | `BOOKINGS_ENABLED` | `true` turns booking requests on (`/booking`, its API, the links, *Admin → Bookings*); anything else keeps them off (launch checklist item 24) |

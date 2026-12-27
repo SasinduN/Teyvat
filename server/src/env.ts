@@ -182,7 +182,8 @@ export const bookingsEnabled = readBookingsEnabled(process.env);
 
 export interface NotifyConfig {
   resendApiKey: string;
-  to: string;
+  /** Who gets the alerts: one address or more, never empty. */
+  to: string[];
   from: string;
   /** For the link in the email. Optional: without it the email just names the page. */
   siteUrl: string | null;
@@ -195,20 +196,50 @@ export interface NotifyConfig {
  */
 export const RESEND_TEST_SENDER = 'onboarding@resend.dev';
 
+/** `name@example.com`, or `Name <name@example.com>`. */
+const EMAIL_ADDRESS = /^(?:[^<>,]*<)?([^\s@<>,"]+@[^\s@<>,"]+\.[^\s@<>,".]+)(>)?$/;
+
+/**
+ * NOTIFY_EMAIL_TO's addresses, separated by commas, without repeats. One that isn't an
+ * address is left out with a warning that gives its position, never the text itself: the
+ * logs hold no addresses, not even mistyped ones.
+ */
+export function readNotifyRecipients(raw: string): string[] {
+  const parts = raw.split(',').map((part) => part.trim());
+  const found = new Map<string, string>();
+  parts.forEach((part, i) => {
+    if (!part) return; // a trailing or doubled comma
+    const match = EMAIL_ADDRESS.exec(part);
+    if (!match || part.includes('<') !== Boolean(match[2])) {
+      console.warn(`[notify] NOTIFY_EMAIL_TO: address ${i + 1} of ${parts.length} is not a valid email address; it gets no emails.`);
+      return;
+    }
+    const key = match[1].toLowerCase();
+    if (!found.has(key)) found.set(key, part);
+  });
+  return [...found.values()];
+}
+
 /**
  * New-enquiry emails are optional, like image uploads. RESEND_API_KEY and
  * NOTIFY_EMAIL_TO together turn them on; one without the other turns them off
- * with a warning. NOTIFY_EMAIL_FROM defaults to Resend's test sender.
+ * with a warning, and so does a NOTIFY_EMAIL_TO with no valid address. NOTIFY_EMAIL_FROM defaults to Resend's test sender.
  */
 export function readNotifyConfig(source: NodeJS.ProcessEnv): NotifyConfig | null {
   const resendApiKey = source.RESEND_API_KEY?.trim() ?? '';
-  const to = source.NOTIFY_EMAIL_TO?.trim() ?? '';
+  const rawTo = source.NOTIFY_EMAIL_TO?.trim() ?? '';
 
-  if (!resendApiKey && !to) return null;
-  if (!resendApiKey || !to) {
+  if (!resendApiKey && !rawTo) return null;
+  if (!resendApiKey || !rawTo) {
     console.warn(
       `[notify] new-enquiry emails are off: ${!resendApiKey ? 'RESEND_API_KEY' : 'NOTIFY_EMAIL_TO'} is not set.`
     );
+    return null;
+  }
+
+  const to = readNotifyRecipients(rawTo);
+  if (to.length === 0) {
+    console.warn('[notify] new-enquiry emails are off: NOTIFY_EMAIL_TO has no valid address.');
     return null;
   }
 
