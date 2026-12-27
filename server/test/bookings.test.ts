@@ -16,7 +16,7 @@ import { after, before, beforeEach, describe, mock, test } from 'node:test';
 import { blankLocation, type BookingInput, type BookingRecord, type BookingVehicle } from '../../shared/booking';
 import { createApp } from '../src/app';
 import { BRAND } from '../../shared/brand';
-import { dispatchBookingNotifications } from '../src/bookings/notifications';
+import { dispatchBookingNotifications, queueBookingEmails } from '../src/bookings/notifications';
 import { pool } from '../src/db';
 import { BOOKING_COOKIE } from '../src/routes/bookings';
 import {
@@ -42,6 +42,10 @@ const MIGRATION_0028 = readFileSync(
 );
 const MIGRATION_0027 = readFileSync(
   resolve(dirname(fileURLToPath(import.meta.url)), '../../db/migrations/0027_vehicle_categories.sql'),
+  'utf8'
+);
+const MIGRATION_0034 = readFileSync(
+  resolve(dirname(fileURLToPath(import.meta.url)), '../../db/migrations/0034_booking_email_audience.sql'),
   'utf8'
 );
 const MIGRATION_0029 = readFileSync(
@@ -544,7 +548,7 @@ describe('bookings switched on', () => {
     const b: BookingRecord = await (await submit()).json();
     const eventId = randomUUID();
     await pool.query('insert into public.booking_notifications (id, booking_id, event) values ($1, $2, $3)', [eventId, b.id, '1:pending']);
-    const config = { resendApiKey: 'test-only-key', to: 'staff@example.test', from: 'test@example.test', siteUrl: null };
+    const config = { resendApiKey: 'test-only-key', to: ['staff@example.test'], from: 'test@example.test', siteUrl: null };
     let calls = 0;
     await dispatchBookingNotifications(config, async (_url, init) => {
       calls++;
@@ -575,6 +579,143 @@ describe('bookings switched on', () => {
     } finally {
       await pool.query('update public.site_settings set brand_name = null where id');
     }
+  });
+
+  /* The traveller's email and the business's (0034). */
+  const STAFF = ['staff@example.test', 'owner@example.test'];
+  const NOTIFY = { resendApiKey: 'test-only-key', to: STAFF, from: 'sender@example.test', siteUrl: 'https://x.example' };
+  type Sent = { key: string; headers: string; body: Record<string, unknown> & { to: string[]; text: string } };
+  /** A stand-in for Resend: records every message, and answers `status(message)`. */
+  const resend = (sent: Sent[], status: (m: Sent) => number = () => 200): typeof fetch => async (_url, init) => {
+    const headers = init?.headers as Record<string, string>;
+    const message = { key: headers['Idempotency-Key'], headers: JSON.stringify(headers), body: JSON.parse(String(init?.body)) };
+    sent.push(message);
+    return new Response('{}', { status: status(message) });
+  };
+  /** A signed-in admin's headers, from the site itself. */
+  const staff = () => ({ Origin: app.baseUrl, ...withSession(adminToken) });
+  const outbox = async (id: string) =>
+    (await pool.query<{ audience: string; status: string; attempts: number }>(
+      'select audience, status, attempts from public.booking_notifications where booking_id = $1 order by audience', [id]
+    )).rows;
+
+  test('emails: the traveller and the business get separate ones, and neither sees the other', async () => {
+    const b: BookingRecord = await (await submit()).json();
+    await queueBookingEmails(pool, b.id, '1:pending');
+    await queueBookingEmails(pool, b.id, '1:pending');
+    const sent: Sent[] = [];
+    await dispatchBookingNotifications(NOTIFY, resend(sent));
+    assert.equal(sent.length, 2, 'one each, however often the event is queued');
+    const traveller = sent.find((m) => m.body.to.includes('guest@example.test'))!;
+    const business = sent.find((m) => m !== traveller)!;
+    assert.deepEqual(traveller.body.to, ['guest@example.test']);
+    assert.deepEqual(business.body.to, STAFF);
+    for (const address of STAFF) assert.ok(!JSON.stringify(traveller).includes(address), `${address} in the traveller's email`);
+    assert.ok(!JSON.stringify(business).includes('guest@example.test'), "the traveller's address in the business's email");
+    for (const m of sent) {
+      assert.deepEqual(Object.keys(m.body).sort(), ['from', 'subject', 'text', 'to'], 'no cc, bcc or reply_to');
+      assert.ok(m.body.text.includes(b.reference));
+      for (const value of [b.details.contactName, b.details.contactPhone, b.details.pickup.label]) assert.ok(!m.body.text.includes(value));
+    }
+    assert.notEqual(traveller.key, business.key, 'each its own Idempotency-Key');
+    assert.match(business.body.text, /https:\/\/x\.example\/admin\/bookings/);
+    assert.ok(!traveller.body.text.includes('/admin'), 'no admin link for the traveller');
+  });
+
+  for (const failing of ['traveller', 'business'] as const) {
+    test(`emails: when the ${failing}'s fails, only that one is retried`, async () => {
+      const b: BookingRecord = await (await submit()).json();
+      await queueBookingEmails(pool, b.id, '1:pending');
+      const other = failing === 'traveller' ? 'business' : 'traveller';
+      const isFailing = (m: Sent) => m.body.to.includes('guest@example.test') === (failing === 'traveller');
+      const errors = mock.method(console, 'error', () => undefined);
+      const first: Sent[] = [];
+      try {
+        await dispatchBookingNotifications(NOTIFY, resend(first, (m) => (isFailing(m) ? 503 : 200)));
+      } finally {
+        errors.mock.restore();
+      }
+      assert.equal(first.length, 2, "one failing doesn't stop the other");
+      assert.ok(!errors.mock.calls.some((c) => c.arguments.join(' ').includes('@')), 'no address in the logs');
+      const state = Object.fromEntries((await outbox(b.id)).map((r) => [r.audience, r.status]));
+      assert.deepEqual(state, { [failing]: 'failed', [other]: 'sent' });
+
+      const early: Sent[] = [];
+      await dispatchBookingNotifications(NOTIFY, resend(early));
+      assert.equal(early.length, 0, 'not before 15 minutes');
+
+      await pool.query("update public.booking_notifications set next_attempt_at = now() - interval '1 second'");
+      const retry: Sent[] = [];
+      await dispatchBookingNotifications(NOTIFY, resend(retry));
+      assert.equal(retry.length, 1, 'only the one that failed');
+      assert.ok(isFailing(retry[0]));
+      assert.equal(retry[0].key, first.find(isFailing)!.key, "the same Idempotency-Key, so Resend can't send it twice");
+      assert.deepEqual((await outbox(b.id)).map((r) => r.status), ['sent', 'sent']);
+    });
+  }
+
+  test('emails: a ride with only a callback phone queues the business email alone', async () => {
+    const res = await submitRide();
+    assert.equal(res.status, 201);
+    const b: BookingRecord = await res.json();
+    await queueBookingEmails(pool, b.id, '1:pending');
+    assert.deepEqual((await outbox(b.id)).map((r) => r.audience), ['business']);
+  });
+
+  test("emails: a guest's own request shows their email's state, not the business's; staff see both", async () => {
+    const b: BookingRecord = await (await submit()).json();
+    await queueBookingEmails(pool, b.id, '1:pending');
+    const mine: BookingRecord = await (await fetch(`${app.baseUrl}/api/bookings/${b.id}`, { headers: { Cookie: guestCookie } })).json();
+    assert.deepEqual(mine.notifications.map((n) => n.audience), ['traveller']);
+    const seen: BookingRecord = await (await fetch(`${app.baseUrl}/api/admin/bookings/${b.id}`, { headers: staff() })).json();
+    assert.deepEqual(seen.notifications.map((n) => n.audience), ['traveller', 'business']);
+  });
+
+  test('migration 0034: each earlier email becomes two with the same state; no email address, one; a second run changes nothing', async () => {
+    const tour: BookingRecord = await (await submit()).json();
+    const ride: BookingRecord = await (await submitRide()).json();
+    // The table as 0014 left it.
+    await pool.query(`alter table public.booking_notifications drop column audience;
+      alter table public.booking_notifications add constraint booking_notifications_booking_id_event_key unique (booking_id, event)`);
+    try {
+      await pool.query(
+        `insert into public.booking_notifications (id, booking_id, event, status, attempts)
+         values (gen_random_uuid(), $1, '1:pending', 'sent', 1), (gen_random_uuid(), $2, '1:pending', 'failed', 2)`,
+        [tour.id, ride.id]
+      );
+    } finally {
+      await pool.query(MIGRATION_0034);
+    }
+    const check = async () => {
+      assert.deepEqual(await outbox(tour.id), [{ audience: 'business', status: 'sent', attempts: 1 }, { audience: 'traveller', status: 'sent', attempts: 1 }]);
+      assert.deepEqual(await outbox(ride.id), [{ audience: 'business', status: 'failed', attempts: 2 }]);
+    };
+    await check();
+    await pool.query(MIGRATION_0034);
+    await check();
+  });
+
+  test('Delete booking: staff only and same origin; its history and waiting emails go too, and no other request', async () => {
+    const b: BookingRecord = await (await submit()).json();
+    const kept: BookingRecord = await (await submit()).json();
+    for (const id of [b.id, kept.id]) await queueBookingEmails(pool, id, '1:pending');
+    const del = (id: string, headers: Record<string, string>) => fetch(`${app.baseUrl}/api/admin/bookings/${id}`, { method: 'DELETE', headers });
+
+    assert.equal((await del(b.id, { ...browserHeaders(app, ip), Cookie: guestCookie })).status, 401, 'a guest, even its own');
+    assert.equal((await del(b.id, { ...staff(), Origin: 'https://evil.example' })).status, 403, 'another site');
+    assert.equal(await count('bookings'), 2, 'nothing deleted yet');
+
+    assert.equal((await del(b.id, staff())).status, 204);
+    for (const table of ['bookings', 'booking_history', 'booking_notifications']) {
+      const column = table === 'bookings' ? 'id' : 'booking_id';
+      const ids = (await pool.query<{ id: string }>(`select distinct ${column} as id from public.${table}`)).rows.map((r) => r.id);
+      assert.deepEqual(ids, [kept.id], table);
+    }
+    const sent: Sent[] = [];
+    await dispatchBookingNotifications(NOTIFY, resend(sent));
+    assert.ok(sent.every((m) => m.body.text.includes(kept.reference)), 'no email about the deleted one');
+    assert.equal((await del(b.id, staff())).status, 404, 'already gone');
+    assert.equal((await del('not-a-uuid', staff())).status, 400);
   });
 
   test('nothing about a request reaches the logs, even when it fails', async () => {

@@ -565,6 +565,31 @@ describe('new-enquiry notifications', () => {
       const on = readNotifyConfig({ RESEND_API_KEY: 're_x', NOTIFY_EMAIL_TO: 'owner@example.test', PUBLIC_SITE_URL: 'https://x.example/' });
       assert.equal(on?.from, 'onboarding@resend.dev', 'a bare address: the brand name goes in front at send time');
       assert.equal(on?.siteUrl, 'https://x.example');
+      assert.deepEqual(on?.to, ['owner@example.test']);
+    } finally {
+      warn.mock.restore();
+    }
+  });
+
+  test('NOTIFY_EMAIL_TO: several addresses; a bad one is named by position, never printed', () => {
+    const warn = mock.method(console, 'warn', () => undefined);
+    const read = (to: string) => readNotifyConfig({ RESEND_API_KEY: 're_x', NOTIFY_EMAIL_TO: to })?.to;
+    const warnings = () => warn.mock.calls.map((c) => c.arguments.join(' '));
+    try {
+      assert.deepEqual(read('a@x.example, b@y.example ,'), ['a@x.example', 'b@y.example']);
+      assert.deepEqual(read('Front Desk <a@x.example>,b@y.example'), ['Front Desk <a@x.example>', 'b@y.example']);
+      assert.deepEqual(read('a@x.example,A@X.example'), ['a@x.example'], 'no repeats');
+      assert.deepEqual(warnings(), []);
+
+      assert.deepEqual(read('a@x.example, secret-typo.example, b@y.example'), ['a@x.example', 'b@y.example'], 'the good ones still work');
+      assert.equal(warnings().length, 1);
+      assert.match(warnings()[0], /address 2 of 3/);
+
+      for (const bad of ['nobody', 'a@b', 'a b@x.example', '<a@x.example', 'a@x.example>', 'a@x.example; b@y.example']) {
+        assert.equal(read(bad), undefined, `${bad}: off`);
+      }
+      assert.ok(warnings().some((w) => /no valid address/.test(w)));
+      for (const text of ['secret-typo', 'nobody', '@']) assert.ok(!warnings().join('\n').includes(text), `${text} in the logs`);
     } finally {
       warn.mock.restore();
     }
@@ -587,7 +612,7 @@ describe('new-enquiry notifications', () => {
     const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/emails`;
     try {
       const send = resendSender(
-        { resendApiKey: 're_test_key', to: 'owner@example.test', from: 'onboarding@resend.dev', siteUrl: null },
+        { resendApiKey: 're_test_key', to: ['owner@example.test', 'second@example.test'], from: 'onboarding@resend.dev', siteUrl: null },
         endpoint
       );
       await send({ subject: 'S', text: 'T', senderName: BRAND.name });
@@ -595,7 +620,7 @@ describe('new-enquiry notifications', () => {
       assert.ok(seen[0].headers['idempotency-key']);
       assert.deepEqual(JSON.parse(seen[0].body), {
         from: `${BRAND.name} <onboarding@resend.dev>`,
-        to: 'owner@example.test',
+        to: ['owner@example.test', 'second@example.test'],
         subject: 'S',
         text: 'T'
       });

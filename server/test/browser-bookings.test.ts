@@ -472,4 +472,40 @@ describe('bookings off and on, in Chrome', { skip, timeout: 4 * 60_000 }, () => 
     await page.evaluate(`[...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('Edit Car')).click(), true`);
     await waitFor(page, `document.querySelector('#vehicle-kind')?.value === 'passenger' && document.querySelector('#vehicle-luggage') && !document.querySelector('#vehicle-load')`, 'a passenger category: no load');
   });
+
+  test('on: Admin → Bookings deletes a request only after a second press', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const place = { label: 'Test pickup', address: '', source: 'manual', destinationId: null, lat: null, lng: null, accuracy: null };
+    const details = {
+      kind: 'ride', tourId: null, destinationId: '', pickup: place, dropoff: { ...place, label: 'Test drop-off' }, stops: [], tripType: 'one_way',
+      departureDate: '2099-10-20', departureTime: '09:00', returnDate: null, returnTime: null, returnPickup: null, returnDropoff: null,
+      vehicleId: 'car', passengers: 2, contactName: 'Test guest', contactEmail: '', contactPhone: '+94 770000000', notes: '', termsAccepted: true
+    };
+    await pool.query(
+      `insert into public.bookings (id, reference, guest_hash, guest_expires_at, idempotency_key, request_hash, vehicle_id, passengers, departure_at, details)
+       values ($1, 'TE-DELETE-TEST', repeat('a', 64), now() + interval '1 day', $1, 'x', 'car', 2, '2099-10-20T03:30:00Z', $2)`,
+      [id, JSON.stringify(details)]
+    );
+    const stored = async () => (await pool.query('select 1 from public.bookings where id = $1', [id])).rowCount;
+    const press = (page: Page, text: string) =>
+      page.evaluate(`[...document.querySelectorAll('main button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)}).click(), true`);
+    try {
+      const page = await signIn(on);
+      await page.send('Page.navigate', { url: `${on.baseUrl}/admin/bookings` });
+      await waitFor(page, `document.querySelector('[aria-label="Delete booking TE-DELETE-TEST"]:not(:disabled)')`, 'the request, with its Delete button');
+      await press(page, 'Delete booking');
+      await waitFor(page, `document.querySelector('main [role="alert"]')?.textContent.includes("can't be undone")`, 'what deleting does');
+      assert.equal(await stored(), 1, 'one press deletes nothing');
+      await press(page, 'Keep it');
+      await waitFor(page, `!document.querySelector('main [role="alert"]')`, 'the question gone');
+      assert.equal(await stored(), 1);
+      await press(page, 'Delete booking');
+      await waitFor(page, `[...document.querySelectorAll('main button')].some((b) => b.textContent.trim() === 'Delete permanently')`, 'the second button');
+      await press(page, 'Delete permanently');
+      await waitFor(page, `document.body.textContent.includes('Booking TE-DELETE-TEST deleted.') && document.body.textContent.includes('No booking requests')`, 'the list without it');
+      assert.equal(await stored(), 0);
+    } finally {
+      await pool.query('delete from public.bookings where id = $1', [id]);
+    }
+  });
 });

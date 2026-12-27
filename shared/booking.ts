@@ -213,7 +213,8 @@ export interface BookingRecord {
   updatedAt: string;
   version: number;
   history: { status: BookingStatus; action: string; at: string }[];
-  notifications: { status: string; event: string }[];
+  /** The emails: a guest is only sent their own (`traveller`). */
+  notifications: { status: string; event: string; audience: 'traveller' | 'business' }[];
 }
 
 const TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {

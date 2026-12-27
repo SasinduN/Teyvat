@@ -58,6 +58,7 @@ this file or anywhere else in git.
 | BT | The client's logo, three colour themes, the new font mix (`docs/plans/brand-themes.md`): PR A the logo and fonts (colours stay Emerald); PR B the themes and the admin picker | done (#72, #73) |
 | CI2 | CI's Postgres image from the Actions cache, pinned by digest (`PG_IMAGE_DIGEST`), pulled from three registries only on a miss: no more runs lost to pull limits | done (#74) |
 | AP | Admin → Appearance (handoff Task 7): the theme picker as a top-bar panel, plus a default mode for first visits (`site_settings.default_mode`, 0033) | done (#76) |
+| BE | Booking emails (handoff Task 13): the traveller and the business get separate ones (0034), several `NOTIFY_EMAIL_TO` addresses, Admin → Bookings' Delete | in review |
 
 Update the Status column when a phase lands.
 
@@ -655,8 +656,10 @@ Agreed, not started. Each one gets its own plan first.
   file outside `docs/`. Contact details come only from Admin → Settings; seeds
   hold obviously fake ones. Emails take only their sender *name* from the brand:
   the address stays NOTIFY_EMAIL_FROM's.
-- **`BOOKINGS_ENABLED` stays off in production** until there's a privacy policy
-  and real vehicle capacities.
+- **`BOOKINGS_ENABLED` must be off in production** until there's a privacy policy
+  and real vehicle capacities. This is the rule, not a report of what's set: the audit
+  of 23 Nov 2026 found it **on**, and `/booking` still answered 200 on 27 Dec. Check
+  `features.bookings` in the site's `/api/content` before saying which it is.
 - **Never log request data.** `errorHandler` logs errors through
   `describeForLog` (no Postgres `detail`, no request bodies). Enquiry names,
   emails and messages must never reach the logs.

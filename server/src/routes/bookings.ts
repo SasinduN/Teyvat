@@ -45,7 +45,7 @@ import { IMAGE_HOST_REFUSED, isAllowedImageUrl } from '../../../shared/image-hos
 import { readCookie, SESSION_COOKIE } from '../auth/cookies';
 import { findSession } from '../auth/sessions';
 import { requireAdmin, sessionOf } from '../auth/middleware';
-import { dispatchBookingNotifications } from '../bookings/notifications';
+import { dispatchBookingNotifications, queueBookingEmails } from '../bookings/notifications';
 import { pool } from '../db';
 import { notifyConfig } from '../env';
 import { ApiError, asyncRoute, clientIp, sendError } from '../http';
@@ -186,7 +186,12 @@ async function record(client: PoolClient, id: string, guestHash?: string, lock =
   if (!b) throw new ApiError('not_found', 'Booking not found.');
   const vehicle = await client.query<BookingVehicle>(`${VEHICLE_SQL} where id = $1 for share`, [b.vehicle_id]);
   const history = await client.query('select status, action, created_at as at from public.booking_history where booking_id = $1 order by id', [id]);
-  const notifications = await client.query('select status, event from public.booking_notifications where booking_id = $1 order by created_at', [id]);
+  // A guest sees their own emails, not the business's.
+  const notifications = await client.query(
+    `select status, event, audience from public.booking_notifications
+      where booking_id = $1 ${guestHash ? "and audience = 'traveller'" : ''} order by created_at, audience desc`,
+    [id]
+  );
   const stops = b.tour_id ? (await client.query<BookingLocation>(TOUR_STOPS_SQL, [b.tour_id])).rows : [];
   return {
     id: b.id,
@@ -205,15 +210,13 @@ async function record(client: PoolClient, id: string, guestHash?: string, lock =
   };
 }
 
-/** The history line, and an email to send when notifications are on (not for edits). */
+/**
+ * The history line and, when notifications are on, the emails (not for edits): one for the
+ * traveller, if the request has an email address, and one for the business, never shared.
+ */
 async function event(client: PoolClient, id: string, status: BookingStatus, action: string, actor: string, version: number): Promise<void> {
   await client.query('insert into public.booking_history (booking_id, status, action, actor) values ($1, $2, $3, $4)', [id, status, action, actor]);
-  if (notifyConfig && action !== 'edited') {
-    await client.query(
-      'insert into public.booking_notifications (id, booking_id, event) values ($1, $2, $3) on conflict do nothing',
-      [randomUUID(), id, `${version}:${status}`]
-    );
-  }
+  if (notifyConfig && action !== 'edited') await queueBookingEmails(client, id, `${version}:${status}`);
 }
 
 const instants = (d: BookingInput) => [
@@ -507,6 +510,16 @@ bookingsRouter.patch(
   asyncRoute(async (req, res) => {
     res.json(await transition(req, true));
     void dispatchBookingNotifications();
+  })
+);
+
+/** Permanent: its history and any email still waiting go with it (`on delete cascade`). No copy is kept. */
+bookingsRouter.delete(
+  '/admin/bookings/:id',
+  asyncRoute(async (req, res) => {
+    const { rowCount } = await pool.query('delete from public.bookings where id = $1', [parse(uuid, req.params.id)]);
+    if (!rowCount) throw new ApiError('not_found', 'That booking no longer exists.');
+    res.status(204).end();
   })
 );
 
