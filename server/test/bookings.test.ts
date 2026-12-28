@@ -15,6 +15,7 @@ import { after, before, beforeEach, describe, mock, test } from 'node:test';
 
 import { blankLocation, type BookingInput, type BookingRecord, type BookingVehicle } from '../../shared/booking';
 import { createApp } from '../src/app';
+import { legalSite } from '../src/legal';
 import { BRAND } from '../../shared/brand';
 import { dispatchBookingNotifications, queueBookingEmails } from '../src/bookings/notifications';
 import { pool } from '../src/db';
@@ -214,8 +215,11 @@ describe('bookings switched off (the default)', () => {
   });
 
   test('/api/content says so', async () => {
-    assert.deepEqual((await (await fetch(`${off.baseUrl}/api/content`)).json()).features, { bookings: false });
-    assert.deepEqual((await (await fetch(`${app.baseUrl}/api/content`)).json()).features, { bookings: true });
+    // The legal pages' part is `legal.test`'s; here, the features are exactly these.
+    const { state } = legalSite();
+    const legal = { privacy: state.privacy === 'published', terms: state.terms === 'published' };
+    assert.deepEqual((await (await fetch(`${off.baseUrl}/api/content`)).json()).features, { bookings: false, legal });
+    assert.deepEqual((await (await fetch(`${app.baseUrl}/api/content`)).json()).features, { bookings: true, legal });
   });
 });
 
