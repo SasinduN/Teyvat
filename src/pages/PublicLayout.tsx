@@ -9,6 +9,7 @@ import { FloatingActions } from '@/components/FloatingActions';
 import { SiteError, SiteLoading } from '@/components/SiteStatus';
 import { PublicSiteContext, type PageSubject, type PublicSiteApi } from '@/context/PublicSiteContext';
 import { useSiteContent } from '@/hooks/useSiteContent';
+import { adsPossible } from '@/lib/consent';
 import { ErrorBoundary } from '@/lib/ErrorBoundary';
 import { queryClient, queryKeys } from '@/lib/queryClient';
 import { focusPageHeading, goToSection } from '@/lib/routeFocus';
@@ -25,6 +26,8 @@ import { Section } from './Section';
  */
 const loadInquiryModal = () => import('@/components/InquiryModal');
 const loadSearchModal = () => import('@/components/SearchModal');
+/** The consent banner and the Meta Pixel: fetched only when the server has a pixel. */
+const AdTracking = lazy(() => import('@/components/AdTracking').then((m) => ({ default: m.AdTracking })));
 const InquiryModal = lazy(() => loadInquiryModal().then((m) => ({ default: m.InquiryModal })));
 const SearchModal = lazy(() => loadSearchModal().then((m) => ({ default: m.SearchModal })));
 
@@ -117,6 +120,13 @@ export function PublicLayout() {
         >
           Skip to content
         </a>
+        {content.features.metaPixelId && adsPossible() && (
+          <Section name="AdTracking">
+            <Suspense fallback={null}>
+              <AdTracking pixelId={content.features.metaPixelId} />
+            </Suspense>
+          </Section>
+        )}
         <Section name="Navbar">
           <Navbar
             onOpenSearch={openSearch}

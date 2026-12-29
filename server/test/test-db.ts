@@ -82,6 +82,8 @@ delete process.env.PUBLIC_SITE_URL;
 delete process.env.SITE_INDEXABLE;
 // Bookings are off unless a test turns them on (`createApp({ bookings: true })`).
 delete process.env.BOOKINGS_ENABLED;
+// Nor does any app here know a real pixel: tests that need one pass a made-up ID.
+delete process.env.META_PIXEL_ID;
 
 for (const name of Object.keys(process.env)) {
   if (name.startsWith('R2_')) delete process.env[name];

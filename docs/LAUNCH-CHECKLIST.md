@@ -203,6 +203,14 @@ off in a pull request, so the history shows when each was done.
       in Google Search Console.
       **Blocks:** search traffic. **Who:** Railway admin + owner.
 
+- [ ] **25. Turn on the Meta Pixel:** once `/privacy` is published (12), set
+      `META_PIXEL_ID` on the API service. In Meta's Events Manager, first turn
+      **off** "Automatic advanced matching" and "Track events automatically
+      without code": the site already refuses the automatic events, and the
+      privacy policy says no personal details are sent. Then accept the banner
+      on the live site and check `PageView` arrives in Events Manager.
+      **Blocks:** measuring ads. **Who:** Railway admin + the ad account's owner.
+
 ## Always
 
 - **Never run `db/migrations/0002_seed.sql` by hand** against production. It

@@ -1,5 +1,6 @@
 import React, { useState, useId, useEffect, useRef } from 'react';
 import { CheckCircle2, Send, Compass, User, Mail, Phone, Loader2, AlertCircle } from 'lucide-react';
+import { announceAdEvent } from '@/lib/ad-events';
 import { submitInquiry } from '@/lib/api/inquiries';
 import { describeError } from '@/lib/errors';
 import { documentBrand } from '@/lib/brand';
@@ -55,6 +56,7 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({
     try {
       await submitInquiry({ ...formData, subject: prefilledSubject });
       setSubmitted(true);
+      if (!formData.website) announceAdEvent('Lead');
     } catch (err) {
       setError(describeError(err));
     } finally {

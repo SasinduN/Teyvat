@@ -178,6 +178,24 @@ export function readBookingsEnabled(source: NodeJS.ProcessEnv): boolean {
 
 export const bookingsEnabled = readBookingsEnabled(process.env);
 
+/* ------------------------------------------------------------ ad tracking */
+
+/**
+ * `META_PIXEL_ID`: the Meta Pixel's ID, digits only. Unset: no pixel, no consent banner, and a
+ * CSP without Meta. Anything else that isn't an ID: the same, with a warning; never an exit.
+ */
+export function readMetaPixelId(source: NodeJS.ProcessEnv): string | null {
+  const raw = source.META_PIXEL_ID?.trim() ?? '';
+  if (!raw) return null;
+  if (!/^\d{6,20}$/.test(raw)) {
+    console.warn('[ads] ad tracking is off: META_PIXEL_ID must be the pixel ID, 6 to 20 digits.');
+    return null;
+  }
+  return raw;
+}
+
+export const metaPixelId = readMetaPixelId(process.env);
+
 /* ------------------------------------------------------------ notifications */
 
 export interface NotifyConfig {

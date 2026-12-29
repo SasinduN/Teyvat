@@ -38,6 +38,7 @@ import {
   type BookingStatus,
   type BookingVehicle
 } from '../../../shared/booking';
+import { CAMPAIGN_FIELDS, cleanCampaign } from '../../../shared/campaign';
 import { rideSchema, rideRequestDataSchema } from '../../../shared/ride';
 import type { BookingRow } from '../../../shared/database.types';
 import { z } from '../../../shared/zod';
@@ -206,7 +207,8 @@ async function record(client: PoolClient, id: string, guestHash?: string, lock =
     updatedAt: b.updated_at,
     version: b.version,
     history: history.rows,
-    notifications: notifications.rows
+    notifications: notifications.rows,
+    ...(guestHash ? {} : { campaign: cleanCampaign(b) })
   };
 }
 
@@ -276,6 +278,7 @@ bookingsRouter.post(
     const guestHash = guest(req);
     const key = parse(uuid, req.get('Idempotency-Key'));
     let input: BookingDetails;
+    let campaign = cleanCampaign(null);
     if (req.path === '/bookings/rides') {
       const body = parse(rideRequestDataSchema, req.body);
       const token = readCookie(req, SESSION_COOKIE);
@@ -288,7 +291,12 @@ bookingsRouter.post(
         contactEmail: account?.user.email ?? '', contactPhone: account ? '' : body.callbackPhone!,
         ...(account ? { customerUserId: account.user.id } : {}), notes: '', termsAccepted: true
       };
-    } else input = parse(bookingDataSchema, req.body);
+    } else {
+      // Beside the request, not part of it: a retry with other labels is still the same request.
+      const { campaign: labels, ...details } = Object(req.body) as Record<string, unknown>;
+      campaign = cleanCampaign(labels);
+      input = parse(bookingDataSchema, details);
+    }
     const requestHash = sha256(JSON.stringify(input));
     const client = await pool.connect();
     let open = false;
@@ -325,10 +333,10 @@ bookingsRouter.post(
       const [departure, back] = instants(details);
       await client.query(
         `insert into public.bookings (id, reference, guest_hash, guest_expires_at, idempotency_key, request_hash,
-           tour_id, destination_id, vehicle_id, passengers, departure_at, return_at, details)
-         values ($1, $2, $3, now() + interval '30 days', $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+           tour_id, destination_id, vehicle_id, passengers, departure_at, return_at, details, ${CAMPAIGN_FIELDS.join(', ')})
+         values ($1, $2, $3, now() + interval '30 days', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
         [id, reference, guestHash, key, requestHash, details.tourId, details.destinationId || null, details.vehicleId,
-          details.passengers, departure, back, JSON.stringify(details)]
+          details.passengers, departure, back, JSON.stringify(details), ...CAMPAIGN_FIELDS.map((f) => campaign[f])]
       );
       await event(client, id, 'pending', 'created', details.customerUserId ?? 'guest', 1);
       const created = await record(client, id, guestHash);

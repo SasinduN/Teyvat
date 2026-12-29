@@ -3,6 +3,7 @@
  *
  * Keep this file in sync whenever the schema changes.
  */
+import type { Campaign } from './campaign';
 
 import type { SiteStat } from './site-stats';
 
@@ -350,7 +351,7 @@ export interface SiteSettingsRow extends Timestamps {
   hero_headline: string | null;
 }
 
-export interface InquiryRow extends Timestamps {
+export interface InquiryRow extends Timestamps, Campaign {
   id: string;
   name: string;
   email: string;

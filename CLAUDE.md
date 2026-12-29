@@ -61,6 +61,7 @@ this file or anywhere else in git.
 | BE | Booking emails (handoff Task 13): the traveller and the business get separate ones (0034), several `NOTIFY_EMAIL_TO` addresses, Admin → Bookings' Delete | done (#80) |
 | LP | Legal pages (handoff Task 13): `/privacy` and `/terms`, drafts hidden in production until the client's questions are answered | done (#81) |
 | LA | The client's answers in the legal pages, open enquiries and bookings deleted 12 months after the last change and the trip, no licence claims (handoff Task 14) | in review |
+| AD | Ad measurement (handoff Task 12, Part B): the Meta Pixel behind a consent banner, and campaign labels on enquiries and tour booking requests (0035) | in review |
 
 Update the Status column when a phase lands.
 
@@ -194,6 +195,13 @@ Update the Status column when a phase lands.
     sources are in the audit. National parks stays out: the sources disagree.
   - `npm run screenshots -- --live-photos <site URL>`: the scratch databases have no
     R2 rows, so without it both versions show the seed's stock photos.
+- **Ads:** the Meta Pixel runs only with `META_PIXEL_ID`, a published `/privacy` (in production) and the
+  visitor's "Accept" (`src/lib/consent.ts`, `meta-pixel.ts`, `AdTracking.tsx`, its own chunk). Never on `/admin`
+  or `/unsubscribe` (`adsAllowedOn`, `shared/ad-tracking.ts`): the CSP there has no Meta host either.
+  - An event is a name only: no parameters, no advanced matching. A form says what happened with
+    `announceAdEvent` and never calls `fbq` itself. A new event changes `shared/legal/privacy.ts` too.
+  - `utm_*` labels (`shared/campaign.ts`, 0035) are saved without the pixel or consent; click IDs never are.
+  - Tests always stub Meta's hosts. `ads.test`, `browser-ads`.
 - **Dialogs** (enquiry, search, hidden gem, photo story, the phone menu)
   use `useModalFocus`: focus trapped, Escape closes, the page behind inert
   and not scrolling. `html { scrollbar-gutter: stable }` keeps the
@@ -695,6 +703,7 @@ Agreed, not started. Each one gets its own plan first.
   - `SITE_INDEXABLE`: `true` opens the site to search engines. Unset or
     anything else keeps them out (robots.txt `Disallow: /`, `noindex` on
     every page, no sitemap, no `llms.txt`). Launch checklist item 21.
+  - `META_PIXEL_ID`: the Meta Pixel's ID (digits). Unset or invalid: no pixel, no banner. Launch checklist item 25.
   - `BOOKINGS_ENABLED`: `true` turns booking requests on. Unset or anything
     else keeps them off (the page and API are 404s). Launch checklist item 24.
 - **The local API runs on port 8081**, because Apache holds 8080. Vite proxies

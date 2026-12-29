@@ -1,0 +1,24 @@
+/* The advertising cookies question (AdTracking.tsx): fixed, so it never moves the page. Under the header, the floating buttons and every dialog. */
+.te-consent {
+  /* Left, and clear of the right-hand corner: the floating buttons and the hero's slideshow controls are there. */
+  position: fixed; z-index: 44; left: max(var(--page-gutter), env(safe-area-inset-left)); right: 13rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom)); max-width: 50rem;
+  display: flex; align-items: center; gap: 1rem 1.5rem; padding: 1rem 1.25rem;
+  background: var(--surface); color: var(--text-primary); border: 1px solid var(--border-strong); border-radius: var(--radius-card);
+  box-shadow: 0 8px 28px rgb(var(--inverse-channels) / .22);
+}
+.te-consent p { flex: 1; min-width: 0; font-size: 1rem; line-height: 1.5; }
+.te-consent a { color: var(--brand-primary); font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.te-consent__actions { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.te-consent__actions .te-button { min-width: 7rem; min-height: 2.75rem; justify-content: center; }
+/* Room at the end of the page, so its last lines and a focused control scroll clear of the banner. */
+:root:has(.te-consent) { scroll-padding-bottom: calc(var(--consent-height, 0px) + 1.5rem); }
+:root:has(.te-consent) .site { padding-bottom: calc(var(--consent-height, 0px) + 1.5rem); }
+@media (max-width: 767px) {
+  .te-consent {
+    flex-direction: column; align-items: stretch; gap: .625rem; padding: .75rem 1rem;
+    inset-inline: max(.5rem, env(safe-area-inset-left)) max(.5rem, env(safe-area-inset-right)); bottom: calc(.5rem + env(safe-area-inset-bottom));
+  }
+  /* The ride page's own bar stays on the bottom edge; the question sits on top of it. */
+  :root:has(.ride-bar) .te-consent { bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
+}
