@@ -17,7 +17,7 @@ import { privacyText } from '../../shared/legal/privacy';
 import { termsText } from '../../shared/legal/terms';
 import type { SiteContentPayload } from '../../shared/api';
 import { createApp } from '../src/app';
-import { CLOSED_INQUIRY_RETENTION, ENDED_BOOKING_RETENTION, SPAM_INQUIRY_RETENTION } from '../src/auth/sweep';
+import { CLOSED_INQUIRY_RETENTION, ENDED_BOOKING_RETENTION, OPEN_RETENTION, SPAM_INQUIRY_RETENTION } from '../src/auth/sweep';
 import { pool } from '../src/db';
 import { legalSite } from '../src/legal';
 import { assertConnectedToTestDatabase, listen, migrateTestDatabase, resetContent, type RunningApp } from './helpers';
@@ -61,7 +61,8 @@ describe('when a legal text is finished', () => {
     assert.ok(line('Closed enquiries').includes(CLOSED_INQUIRY_RETENTION));
     assert.ok(line('Enquiries marked as spam').includes(SPAM_INQUIRY_RETENTION));
     assert.ok(line('Booking requests that were').includes(ENDED_BOOKING_RETENTION));
-    assert.match(line('Enquiries still open'), /pending or confirmed: not deleted automatically/);
+    const open = line('Enquiries still open');
+    assert.ok(open.includes(`deleted ${OPEN_RETENTION} after their last change, or ${OPEN_RETENTION} after the travel dates if those are later`), open);
     const renamed = JSON.stringify([privacyText, termsText].map((t) => t({ name: 'Lagoon Trips', legalName: 'Lagoon Trips Ltd' })));
     assert.ok(renamed.includes('Lagoon Trips Ltd') && !renamed.includes(BRAND.name));
   });

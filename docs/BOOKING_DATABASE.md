@@ -22,9 +22,10 @@ gets a 409); history and outbox rows go with their request.
 
 **Retention** (`server/src/auth/sweep.ts`, hourly): rate-limit rows after 24
 hours; ended requests (completed, declined, cancelled) 12 months after their
-last change, with their history and emails. Pending and confirmed ones stay
-until staff close them, or delete them (*Admin → Bookings*, permanent, any
-status). This goes in the privacy policy
+last change, with their history and emails. Pending and confirmed ones go
+12 months after their last change or the trip (the return, or the departure),
+whichever is later, so never while a trip is still to come. Staff can delete any of
+them sooner (*Admin → Bookings*, permanent, any status). This goes in the privacy policy
 (`docs/LAUNCH-CHECKLIST.md`).
 
 **Undo**, before any real request matters (it deletes them all; back up first):

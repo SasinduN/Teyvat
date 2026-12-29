@@ -379,7 +379,8 @@ names its columns (`INQUIRY_INSERT_COLUMNS`, `shared/inquiry-schema.ts`), so
 
 Retention, enforced by the hourly sweep (`server/src/auth/sweep.ts`): closed
 enquiries are deleted 12 months after `closed_at`, and spam 30 days after
-arrival. Open enquiries are never deleted automatically.
+arrival. Open enquiries are deleted 12 months after their last change or the end of
+their travel window, whichever is later (`INQUIRY_TRIP_END`).
 
 ## `inquiry_attempts`
 

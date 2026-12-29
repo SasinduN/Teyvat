@@ -1,12 +1,14 @@
 import type { LegalText } from './document';
 
 /**
- * The terms. Only two things here come from the site itself: an enquiry or request isn't a
- * confirmed booking, and prices are confirmed in writing. Everything else is the client's to
- * decide, so it stays a question until they answer. Never write a policy they haven't given.
+ * The terms. The site itself shows only that an enquiry or request isn't a confirmed booking.
+ * The rest is the client's word, or our recommendation they still have to agree to (listed in
+ * PR `feat/legal-answers`). Never write a policy they haven't given: leave it a question.
+ *
+ * The company has no tourism licence yet: say nothing that suggests one (`licence-claims.test`).
  */
 export const termsText: LegalText = (brand) => ({
-  updated: '2026-12-27',
+  updated: '2026-12-29',
   intro: `These terms cover using this site and asking ${brand.name} to plan a trip or a ride.`,
   sections: [
     {
@@ -14,7 +16,8 @@ export const termsText: LegalText = (brand) => ({
       heading: 'Who we are',
       blocks: [
         `This site is run by ${brand.legalName}. Our contact details are at the foot of every page.`,
-        { confirm: "What is the company's full registered name, registration number and registered address, and does it hold a Sri Lankan tourism licence (if so, which number)?" }
+        { confirm: "What is the company's full registered name, registration number and full postal address?" },
+        'Your trip may be carried out by a partner driver or company instead of us, and we earn a fee for arranging it.'
       ]
     },
     {
@@ -29,46 +32,52 @@ export const termsText: LegalText = (brand) => ({
       id: 'prices',
       heading: 'Prices',
       blocks: [
-        'The price of your trip is the one we confirm to you in writing, not a figure shown on this site.',
-        { confirm: 'What does a confirmed price include and leave out (for example entrance fees, meals, fuel, driver accommodation, taxes), and in which currency?' }
+        'Our prices are in US dollars (USD). The price of your trip is the one in our written quote, not a figure shown on this site, and the quote says what it includes.',
+        'Usually included: the vehicle, driver, fuel, tolls and parking.',
+        'Not included unless the quote says so: entrance fees, meals, hotels, flights, visas and tips.'
       ]
     },
     {
       id: 'payment',
-      heading: 'Payment and deposits',
-      blocks: [{ confirm: 'Do you take a deposit? How much, when is the rest due, and how can travellers pay?' }]
+      heading: 'Payment and deposit',
+      blocks: ['Once your booking is confirmed, you pay a deposit of 50% of the price. You pay the other half after the trip. We agree the payment method with you on WhatsApp.']
     },
     {
       id: 'cancelling',
       heading: 'If you cancel',
-      blocks: [{ confirm: 'What happens when a traveller cancels: up to when is it free, and what is charged after that?' }]
+      blocks: ['Cancelling is free until you pay the deposit. If you cancel after that, we keep 25% of the deposit and refund the rest of it.']
+    },
+    {
+      id: 'changes',
+      heading: 'Changes and late flights',
+      blocks: ['Changing a confirmed trip is free if a vehicle is available. If your flight is late, we do not charge for waiting.']
+    },
+    {
+      id: 'we-cancel',
+      heading: 'If we cancel',
+      blocks: ['If we have to cancel your trip, we refund everything you have paid, or move the trip to another date if you prefer.']
     },
     {
       id: 'refunds',
       heading: 'Refunds',
-      blocks: [{ confirm: 'When do you give refunds, how are they paid, and how long do they take?' }]
-    },
-    {
-      id: 'changes',
-      heading: 'Changes and delays',
-      blocks: [
-        { confirm: 'What happens if a traveller wants to change a confirmed trip, or arrives late (for example a delayed flight)? Is there a waiting time or an extra charge?' },
-        { confirm: 'What do you offer if you have to change or cancel a trip yourselves (weather, road closures, a vehicle problem)?' }
-      ]
+      blocks: ['We send refunds within 2 to 3 working days. Your bank may take longer to show the money.']
     },
     {
       id: 'responsibility',
       heading: 'Insurance and responsibility',
       blocks: [
-        { confirm: 'Do travellers need their own travel insurance? What insurance do you and your vehicles have?' },
-        { confirm: 'What are you responsible for, and what are you not responsible for (for example hotels or activities run by others, or lost belongings)? A lawyer should check this answer.' }
+        'We advise you to have your own travel insurance.',
+        { confirm: "Does the vehicles' insurance cover paying passengers, both for your own vehicles and for partner drivers' vehicles?" },
+        'We are responsible for the services we provide or arrange, and we provide them with reasonable care. We are not responsible for events outside our control, such as weather, road closures or strikes, or for things you buy directly from others.',
+        'Nothing in these terms limits our responsibility for injury or death caused by negligence.'
       ]
     },
     {
       id: 'law',
       heading: 'Law and complaints',
       blocks: [
-        { confirm: 'Which country’s law applies to a booking (Sri Lanka?), and how should a traveller make a complaint?' }
+        'Sri Lankan law applies to these terms. This does not take away any rights you have under the consumer law of the country you live in.',
+        'To complain, write to the email address at the foot of this page. We answer within 7 days.'
       ]
     }
   ]

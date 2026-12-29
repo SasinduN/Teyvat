@@ -169,6 +169,7 @@ export const InquiryForm: React.FC<InquiryFormProps> = ({
                 </select>
               </div>
 
+              {/* The clean-up job reads these to know when the trip is over: `INQUIRY_TRIP_END`, server/src/auth/sweep.ts. */}
               <div className="space-y-1">
                 <label htmlFor={`${id}-dates`} className="text-xs font-bold uppercase text-[var(--brand-primary)]">Travel Window</label>
                 <select id={`${id}-dates`} name="dates"

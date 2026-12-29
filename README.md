@@ -359,7 +359,8 @@ the CSP below).
 - **Collected:** what the visitor types into the form, and when.
 - **Visible to:** signed-in admins only.
 - **Kept:** closed enquiries are deleted 12 months after closing, spam after
-  30 days, and open ones until someone closes or deletes them. An admin can
+  30 days, and open ones 12 months after their last change or the end of the
+  travel window, whichever is later. An admin can
   delete any enquiry at any time.
 - **IP addresses** are kept only by the rate limit, apart from the enquiry,
   for 24 hours.
@@ -370,7 +371,8 @@ the CSP below).
 contact details and the places sent (GPS coordinates only if the traveller
 pressed the button), seen by admins and, for 30 days, by the browser that
 sent them. Requests that ended (completed, declined, cancelled) are deleted
-12 months after their last change; open ones stay until staff close them. The
+12 months after their last change; open ones 12 months after their last change
+or the trip, whichever is later (never while a trip is still to come). The
 rate limits keep IP addresses for 24 hours. Staff can delete a request at any
 time (*Admin → Bookings*), with its history and waiting emails. Status emails go
 through Resend, a separate one each to the traveller and to `NOTIFY_EMAIL_TO`.
