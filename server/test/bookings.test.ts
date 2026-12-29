@@ -747,7 +747,7 @@ describe('bookings switched on', () => {
     }
   });
 
-  test('the sweep: rate counts after 24 hours, ended requests after 12 months; open ones stay', async () => {
+  test('the sweep: rate counts after 24 hours, ended requests after 12 months; a trip to come stays', async () => {
     const { runSweep } = await import('../src/auth/sweep');
     const old: BookingRecord = await (await submit()).json();
     const open: BookingRecord = await (await submit()).json();
@@ -759,5 +759,35 @@ describe('bookings switched on', () => {
     assert.ok(result.bookingAttempts >= 1);
     assert.deepEqual((await pool.query('select id from public.bookings')).rows.map((r) => r.id), [open.id]);
     assert.equal(await count('booking_history'), 1, "the ended request's history went with it");
+  });
+
+  test('the sweep: open requests, 12 months after the last change and after the trip, on both sides of the limit', async () => {
+    const { runSweep } = await import('../src/auth/sweep');
+    const over = "now() - interval '12 months' - interval '1 day'";
+    const under = "now() - interval '12 months' + interval '1 day'";
+    const long = "now() - interval '2 years'";
+    // [status, last change, departure, return, deleted]
+    const cases: [string, string, string, string, boolean][] = [
+      ['pending', over, over, 'null', true],
+      ['confirmed', over, over, 'null', true],
+      ['pending', under, over, 'null', false],
+      ['confirmed', long, under, 'null', false],
+      ['confirmed', long, long, under, false],
+      ['confirmed', long, long, over, true],
+      ['pending', long, "now() + interval '1 day'", 'null', false]
+    ];
+    const kept: string[] = [];
+    for (const [status, updated, departure, back, gone] of cases) {
+      await pool.query('truncate public.booking_attempts');
+      const { id }: BookingRecord = await (await submit()).json();
+      await pool.query(`update public.bookings set status = $2, updated_at = ${updated}, departure_at = ${departure}, return_at = ${back} where id = $1`, [id, status]);
+      if (!gone) kept.push(id);
+    }
+    const result = await runSweep();
+    assert.equal(result.openBookings, cases.length - kept.length);
+    assert.equal(result.endedBookings, 0);
+    assert.deepEqual((await pool.query('select id from public.bookings')).rows.map((r) => r.id).sort(), kept.sort());
+    assert.equal(await count('booking_history'), kept.length, 'their history went with them');
+    assert.equal((await runSweep()).openBookings, 0, 'a second pass finds nothing');
   });
 });

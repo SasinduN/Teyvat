@@ -11,9 +11,12 @@ import type { LegalText } from './document';
  *   retention       server/src/auth/sweep.ts (`legal.test` compares the periods)
  *   browser storage src/lib/theme.ts, wishlist.ts, planner.ts, ScrollRestorer.tsx
  *   other hosts     shared/image-hosts.ts, shared/map-tiles.ts
+ *
+ * Not from the code: how WhatsApp chats, partner drivers and privacy requests are handled is
+ * the client's word, or our recommendation they still have to agree to (listed in PR `feat/legal-answers`).
  */
 export const privacyText: LegalText = (brand) => ({
-  updated: '2026-12-27',
+  updated: '2026-12-29',
   intro: `This page explains what ${brand.name} collects when you use this site, why, how long we keep it, and how to have it deleted.`,
   sections: [
     {
@@ -21,7 +24,7 @@ export const privacyText: LegalText = (brand) => ({
       heading: 'Who we are',
       blocks: [
         `This site is run by ${brand.legalName}, which decides how the information described here is used. Our contact details are at the foot of every page.`,
-        { confirm: "What is the company's full registered name, registration number and registered address?" }
+        { confirm: "What is the company's full registered name, registration number and full postal address?" }
       ]
     },
     {
@@ -52,7 +55,7 @@ export const privacyText: LegalText = (brand) => ({
       heading: 'WhatsApp',
       blocks: [
         'The WhatsApp button and the ride form open WhatsApp with a draft message. Nothing is sent until you press Send there. After that, WhatsApp (a Meta company) handles the message under its own privacy policy, and we receive it with your phone number and your WhatsApp profile.',
-        { confirm: 'How long do you keep WhatsApp chats with travellers, and who can read them?' }
+        'Only the owner reads these chats. We delete a chat 12 months after its last message.'
       ]
     },
     {
@@ -95,8 +98,15 @@ export const privacyText: LegalText = (brand) => ({
           ]
         },
         'Links to other sites, such as Google Maps and our social media pages, take you to services with their own policies.',
-        { confirm: "In which country or region is the site's hosting (Railway) set up?" },
-        { confirm: 'Do you pass travellers’ details to anyone else, such as drivers, guides or hotels? If so, which details, and when?' }
+        { confirm: "In which country or region is the site's hosting (Railway) set up?" }
+      ]
+    },
+    {
+      id: 'partner-drivers',
+      heading: 'Partner drivers',
+      blocks: [
+        'Your trip may be carried out by a partner driver or company instead of us, and we earn a fee for arranging it.',
+        'We pass your details on only after you confirm the trip, only to the driver or partner doing it, and only what the trip needs: your name, phone number, pickup place and time, number of passengers and flight number. They may not use them for anything else.'
       ]
     },
     {
@@ -108,22 +118,21 @@ export const privacyText: LegalText = (brand) => ({
             'Closed enquiries: deleted 12 months after we close them.',
             'Enquiries marked as spam: deleted after 30 days.',
             'Booking requests that were completed, declined or cancelled: deleted 12 months after their last change, with their history.',
-            'Enquiries still open, and booking requests still pending or confirmed: not deleted automatically. We keep them until we close or delete them.',
+            'Enquiries still open, and booking requests still pending or confirmed: deleted 12 months after their last change, or 12 months after the travel dates if those are later.',
+            'WhatsApp chats: deleted 12 months after the last message.',
             'Newsletter address: kept until you unsubscribe, which deletes it.',
             'IP addresses recorded against spam: about 24 hours.'
           ]
         },
-        { confirm: 'What is the longest you want to keep an enquiry that is still open, or a booking that is still pending or confirmed (for example, 24 months)?' },
-        { confirm: 'How long do you keep backup copies of the database? Deleted details stay in a backup until that backup is deleted.' }
+        { confirm: 'How long do you keep backup copies of the database (we suggest 90 days)? Deleted details stay in a backup until that backup is deleted.' }
       ]
     },
     {
       id: 'your-choices',
       heading: 'Seeing, correcting or deleting your information',
       blocks: [
-        'You can ask us for a copy of the information we hold about you, or ask us to correct or delete it. Write to the email address at the foot of this page, from the address you used with us, or include your booking reference.',
-        'To leave the newsletter, use the unsubscribe link in any newsletter email, or write to us.',
-        { confirm: 'Who should privacy requests go to (a name or role, and an email address), and within how many days will you answer?' }
+        'You can ask us for a copy of the information we hold about you, or ask us to correct or delete it. Write to the email address at the foot of this page, from the address you used with us, or include your booking reference. The owner deals with these requests and answers within 21 days.',
+        'To leave the newsletter, use the unsubscribe link in any newsletter email, or write to us.'
       ]
     },
     {

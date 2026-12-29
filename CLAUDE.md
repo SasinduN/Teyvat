@@ -59,7 +59,8 @@ this file or anywhere else in git.
 | CI2 | CI's Postgres image from the Actions cache, pinned by digest (`PG_IMAGE_DIGEST`), pulled from three registries only on a miss: no more runs lost to pull limits | done (#74) |
 | AP | Admin → Appearance (handoff Task 7): the theme picker as a top-bar panel, plus a default mode for first visits (`site_settings.default_mode`, 0033) | done (#76) |
 | BE | Booking emails (handoff Task 13): the traveller and the business get separate ones (0034), several `NOTIFY_EMAIL_TO` addresses, Admin → Bookings' Delete | done (#80) |
-| LP | Legal pages (handoff Task 13): `/privacy` and `/terms`, drafts hidden in production until the client's questions are answered | in review |
+| LP | Legal pages (handoff Task 13): `/privacy` and `/terms`, drafts hidden in production until the client's questions are answered | done (#81) |
+| LA | The client's answers in the legal pages, open enquiries and bookings deleted 12 months after the last change and the trip, no licence claims (handoff Task 14) | in review |
 
 Update the Status column when a phase lands.
 
@@ -495,6 +496,7 @@ Update the Status column when a phase lands.
     draft is never in the public JavaScript. A URL in Admin → Settings wins in the footer. **A change
     to what's collected, stored, deleted or sent elsewhere changes `privacy.ts` in the same PR.**
     `legal.test`, `browser-legal`.
+    **The company has no tourism licence yet:** nothing may say or suggest it has (`licence-claims`).
   - `GET /llms.txt` (llmstxt.org) is Markdown built per request from the
     published rows and `paths`, like the sitemap, and only when
     `SITE_INDEXABLE` is true. Row text goes through `markdownText`.

@@ -172,7 +172,8 @@ off in a pull request, so the history shows when each was done.
       - the privacy policy (item 12) covers booking requests: contact details
         and the places sent (GPS coordinates only if the traveller chose
         them), kept 12 months after a request ends (completed, declined or
-        cancelled), open ones until staff close them; rate limits keep IP
+        cancelled), open ones 12 months after their last change or the
+        trip, whichever is later; rate limits keep IP
         addresses for 24 hours; status emails go through Resend;
       - booking terms (a request, not a reservation; price agreed after);
       - a verified Resend sender, or travellers get no status emails.

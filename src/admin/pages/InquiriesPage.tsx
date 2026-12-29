@@ -144,7 +144,7 @@ export const InquiriesPage: React.FC = () => {
     <div>
       <PageHeader
         title="Traveller Enquiries"
-        description="Every submission from the “Plan Your Sri Lanka Journey” form on the public site. Closed enquiries are deleted automatically 12 months after closing; spam after 30 days."
+        description="Every submission from the “Plan Your Sri Lanka Journey” form on the public site. Closed enquiries are deleted automatically 12 months after closing; open ones 12 months after their last change or the travel dates, whichever is later; spam after 30 days."
         actions={
           <a href={exportUrl(filters)} download>
             <Button type="button" variant="secondary" icon={Download}>
