@@ -178,7 +178,8 @@ contentRouter.get(
       photoSets,
       features: {
         bookings: req.app.locals.bookings === true,
-        legal: { privacy: legal.state.privacy === 'published', terms: legal.state.terms === 'published' }
+        legal: { privacy: legal.state.privacy === 'published', terms: legal.state.terms === 'published' },
+        metaPixelId: (req.app.locals.metaPixelId as string | null | undefined) ?? null
       }
     };
 

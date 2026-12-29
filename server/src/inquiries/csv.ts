@@ -41,6 +41,10 @@ const COLUMNS: Array<{ header: string; value: (r: InquiryRow) => unknown; phone?
   { header: 'Dates', value: (r) => r.dates },
   { header: 'Subject', value: (r) => r.subject },
   { header: 'Message', value: (r) => r.message },
+  { header: 'Source', value: (r) => r.utm_source },
+  { header: 'Medium', value: (r) => r.utm_medium },
+  { header: 'Campaign', value: (r) => r.utm_campaign },
+  { header: 'Content', value: (r) => r.utm_content },
   { header: 'Admin notes', value: (r) => r.admin_notes },
   { header: 'Closed', value: (r) => r.closed_at }
 ];

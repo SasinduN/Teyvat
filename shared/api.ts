@@ -115,6 +115,8 @@ export interface SiteFeatures {
   bookings: boolean;
   /** The legal pages that are published (finished): the footer links those. */
   legal: Record<LegalPageId, boolean>;
+  /** The Meta Pixel's ID (`META_PIXEL_ID`): the consent banner asks, and only then does it load. Null: none of it. */
+  metaPixelId: string | null;
 }
 
 /**

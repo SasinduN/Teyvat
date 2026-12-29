@@ -94,7 +94,7 @@ export const EMPTY_CONTENT: SiteContent = {
     brand: documentBrand()
   },
   imageCredits: [],
-  features: { bookings: false, legal: { privacy: false, terms: false } }
+  features: { bookings: false, legal: { privacy: false, terms: false }, metaPixelId: null }
 };
 
 export async function fetchSiteContent(): Promise<SiteContent> {

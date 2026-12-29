@@ -9,6 +9,7 @@ import { API_ROUTES } from '@shared/api';
 import { navLinks, paths } from '@shared/site-paths';
 import { postJson } from '@/lib/api/http';
 import { describeError } from '@/lib/errors';
+import { adsPossible, openConsentSettings } from '@/lib/consent';
 import { SiteLink } from './SiteLink';
 
 const SOCIAL_CLASS = 'w-9 h-9 rounded-full bg-white/10 flex items-center justify-center';
@@ -218,6 +219,11 @@ export const Footer: React.FC = () => {
             <Link to={paths.photoCredits} className="hover:text-white transition-colors">Photo Credits</Link>
             <PolicyLink setting={settings.privacyUrl} own={ownPrivacy} className="hover:text-white transition-colors">Privacy Policy</PolicyLink>
             <PolicyLink setting={settings.termsUrl} own={ownTerms} className="hover:text-white transition-colors">Terms of Service</PolicyLink>
+            {features.metaPixelId && adsPossible() && (
+              <button type="button" onClick={openConsentSettings} className="cursor-pointer hover:text-white transition-colors" data-cookie-settings>
+                Cookie settings
+              </button>
+            )}
             <LegalLink href={settings.sustainabilityUrl}>Sustainability Pledge</LegalLink>
           </div>
         </div>

@@ -12,6 +12,8 @@ import {
   type BookingRecord
 } from '@shared/booking';
 import { paths } from '@shared/site-paths';
+import { announceAdEvent } from '@/lib/ad-events';
+import { visitCampaign } from '@/lib/campaign';
 import { usePageTitle } from '@/context/PublicSiteContext';
 import { useFeatures } from '@/hooks/useSiteContent';
 import { ApiRequestError } from '@/lib/api/http';
@@ -183,8 +185,9 @@ function BookingForm() {
     try {
       const saved = editing
         ? await bookingRequest<BookingRecord>(`${BOOKING_API.root}/${editing.id}`, 'PATCH', { version: editing.version, details: attempt.current.details })
-        : await bookingRequest<BookingRecord>(BOOKING_API.root, 'POST', attempt.current.details, attempt.current.key);
+        : await bookingRequest<BookingRecord>(BOOKING_API.root, 'POST', { ...attempt.current.details, campaign: visitCampaign() }, attempt.current.key);
       attempt.current = null;
+      if (!editing) announceAdEvent('Schedule');
       setReceipt(saved);
       setEditing(null);
       setReview(false);

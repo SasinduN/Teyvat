@@ -15,6 +15,12 @@
  *   connect-src  'self'                          the browser only ever calls our /api
  *   frame-ancestors 'none'                       nobody may frame the site or the admin
  *
+ * Only with a Meta Pixel (META_PIXEL_ID), and never on /admin or /unsubscribe:
+ *
+ *   script-src   https://connect.facebook.net     fbevents.js and the pixel's config; it
+ *                                                 loads only after the visitor accepts
+ *   img-src, connect-src  https://www.facebook.com  where the pixel sends its events
+ *
  * Inline *styles* are allowed and inline *scripts* aren't: an injected style
  * can't run code; an injected script is what XSS needs. React's `style={…}` and
  * Leaflet's positioning go through the CSSOM, which CSP doesn't restrict.
@@ -24,6 +30,7 @@
  */
 import type { RequestHandler } from 'express';
 
+import { adsAllowedOn, META_EVENTS_ORIGIN, META_SCRIPT_ORIGIN } from '../../shared/ad-tracking';
 import { MAP_TILES_SOURCE } from '../../shared/image-hosts';
 import { imageOriginsFor, type MediaConfig } from './media/media';
 import { OSM_TILES_ORIGIN } from '../../shared/map-tiles';
@@ -31,14 +38,16 @@ import { OSM_TILES_ORIGIN } from '../../shared/map-tiles';
 /** One day to start. Raised to a year at launch (docs/LAUNCH-CHECKLIST.md). */
 export const HSTS_MAX_AGE = 86_400;
 
-export function contentSecurityPolicy(media: MediaConfig | null): string {
+export function contentSecurityPolicy(media: MediaConfig | null, metaPixel = false): string {
+  const metaScript = metaPixel ? [META_SCRIPT_ORIGIN] : [];
+  const metaEvents = metaPixel ? [META_EVENTS_ORIGIN] : [];
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
-    'script-src': ["'self'"],
+    'script-src': ["'self'", ...metaScript],
     'style-src': ["'self'", "'unsafe-inline'"],
     'font-src': ["'self'"],
-    'img-src': ["'self'", ...imageOriginsFor(media), MAP_TILES_SOURCE, OSM_TILES_ORIGIN],
-    'connect-src': ["'self'"],
+    'img-src': ["'self'", ...imageOriginsFor(media), MAP_TILES_SOURCE, OSM_TILES_ORIGIN, ...metaEvents],
+    'connect-src': ["'self'", ...metaEvents],
     'frame-ancestors': ["'none'"],
     'base-uri': ["'self'"],
     'form-action': ["'self'"],
@@ -49,12 +58,13 @@ export function contentSecurityPolicy(media: MediaConfig | null): string {
     .join('; ');
 }
 
-export function securityHeaders(media: MediaConfig | null): RequestHandler {
+export function securityHeaders(media: MediaConfig | null, metaPixel = false): RequestHandler {
   const csp = contentSecurityPolicy(media);
+  const cspWithPixel = contentSecurityPolicy(media, metaPixel);
 
   return (req, res, next) => {
     res.set({
-      'Content-Security-Policy': csp,
+      'Content-Security-Policy': adsAllowedOn(req.path) ? cspWithPixel : csp,
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
       // For browsers too old for frame-ancestors.

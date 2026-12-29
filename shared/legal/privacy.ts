@@ -11,6 +11,7 @@ import type { LegalText } from './document';
  *   retention       server/src/auth/sweep.ts (`legal.test` compares the periods)
  *   browser storage src/lib/theme.ts, wishlist.ts, planner.ts, ScrollRestorer.tsx
  *   other hosts     shared/image-hosts.ts, shared/map-tiles.ts
+ *   ads             src/lib/meta-pixel.ts, src/lib/consent.ts, shared/campaign.ts
  *
  * Not from the code: how WhatsApp chats, partner drivers and privacy requests are handled is
  * the client's word, or our recommendation they still have to agree to (listed in PR `feat/legal-answers`).
@@ -64,18 +65,30 @@ export const privacyText: LegalText = (brand) => ({
       blocks: [
         'To stop spam and abuse, we record the IP address behind each form submission and booking session, and delete it after about 24 hours. It is not linked to your enquiry or request.',
         'Our hosting and network providers handle the IP address of every visit in order to deliver the site. Our own error logs do not contain what you type into a form.',
-        'This site has no advertising or analytics trackers.'
+        'If you came from an advert or link of ours that carries campaign labels (for example, which advert it was), we keep those labels with the enquiry or tour booking request you send, to see which adverts work. The labels name the advert, not you.'
+      ]
+    },
+    {
+      id: 'advertising',
+      heading: 'Advertising',
+      blocks: [
+        'We advertise on Facebook and Instagram. To see which adverts work, we may ask to use the Meta Pixel, a tool from Meta. It loads only if you press Accept. If you press Decline, or do not answer, nothing is sent to Meta.',
+        'If you accept, Meta receives the address of each page you open here, your IP address, details of your browser, its own cookies, and whether you sent an enquiry or a tour booking request or opened WhatsApp. We never send Meta your name, email address, phone number or anything you type. Meta can link this to your Facebook or Instagram account and uses it under its own privacy policy.',
+        'You can change your answer at any time with Cookie settings at the foot of the page. If you decline after accepting, we delete the Meta cookies on this site.'
       ]
     },
     {
       id: 'cookies',
       heading: 'Cookies and browser storage',
       blocks: [
-        'We set one cookie for visitors, and only when you open the tour booking form. It lasts 30 days and lets your browser, and nobody else, see the requests you sent. Our staff have a separate sign-in cookie.',
+        'We set one cookie ourselves, and only when you open the tour booking form. It lasts 30 days and lets your browser, and nobody else, see the requests you sent. Our staff have a separate sign-in cookie.',
+        'If you accept advertising cookies, the Meta Pixel sets up to two more, called _fbp and _fbc, which last up to 90 days.',
         'Your browser also keeps a few things for the site. They stay on your device, and you can clear them in your browser settings:',
         {
           list: [
             'your choice of light or dark theme;',
+            'your answer about advertising cookies;',
+            'the campaign labels described above, until you close the tab;',
             'your wishlist, which we see only if you send it to us in an enquiry;',
             'the trip choices you save in the planner;',
             'how far you had scrolled on each page, until you close the tab.'
@@ -94,6 +107,7 @@ export const privacyText: LegalText = (brand) => ({
             'Cloudflare carries traffic to the site and stores our photos.',
             'Resend sends our emails. A booking email contains your email address, the booking reference and its status. The alert we get about a new enquiry contains none of your details.',
             'CARTO, or OpenStreetMap, provides the map pictures. Your browser loads them directly, so they see your IP address when you open a page with a map.',
+            'Meta receives what is described under Advertising, only if you accept.',
             'Unsplash provides some of the photos. Your browser loads those directly too.'
           ]
         },

@@ -34,6 +34,7 @@
 | `0032_site_palette.sql` | `site_settings.palette` (`sunset`, the default, `emerald` or `ocean`): the site's colour theme |
 | `0033_site_default_mode.sql` | `site_settings.default_mode` (`light`, the default, `dark` or `auto`): what a first-time visitor sees |
 | `0034_booking_email_audience.sql` | `booking_notifications.audience` (`traveller` or `business`): each reader's email is its own outbox row, sent and retried apart |
+| `0035_campaign_labels.sql` | `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` on `inquiries` and `bookings`: the advert or link the request came from |
 
 **Where the rules live.** There is no row-level security: every connection is
 the API's single database role. Rules are enforced in two layers:
@@ -376,6 +377,7 @@ names its columns (`INQUIRY_INSERT_COLUMNS`, `shared/inquiry-schema.ts`), so
 | `closed_at` | `timestamptz` NULL | set exactly when `status = 'closed'` (a CHECK keeps them in step) |
 | `spam` | `boolean` | the hidden honeypot was filled in |
 | `admin_notes` | `text` NULL | internal only, ≤ 5000 chars |
+| `utm_source` `utm_medium` `utm_campaign` `utm_content` | `text` NULL | 1–100 chars: the labels of the address the visit started on (0035, `shared/campaign.ts`); also on `bookings` |
 
 Retention, enforced by the hourly sweep (`server/src/auth/sweep.ts`): closed
 enquiries are deleted 12 months after `closed_at`, and spam 30 days after

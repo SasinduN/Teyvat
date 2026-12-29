@@ -6,6 +6,7 @@
  * Every wall time is Sri Lanka's (Asia/Colombo, UTC+05:30), whatever the
  * browser's timezone.
  */
+import type { Campaign } from './campaign';
 import { z } from './zod';
 
 export const BOOKING_API = {
@@ -215,6 +216,8 @@ export interface BookingRecord {
   history: { status: BookingStatus; action: string; at: string }[];
   /** The emails: a guest is only sent their own (`traveller`). */
   notifications: { status: string; event: string; audience: 'traveller' | 'business' }[];
+  /** Which advert or link it came from (0035). Admin only: a guest isn't sent it. */
+  campaign?: Campaign;
 }
 
 const TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {

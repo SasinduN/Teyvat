@@ -15,7 +15,7 @@ import express, { type Express } from 'express';
 import { API_ROUTES } from '../../shared/api';
 import { sameOrigin } from './auth/middleware';
 import { canonicalHost } from './canonical-host';
-import { bookingsEnabled, isProduction, notifyConfig, siteConfig, type SiteConfig } from './env';
+import { bookingsEnabled, metaPixelId, isProduction, notifyConfig, siteConfig, type SiteConfig } from './env';
 import { createNotifier, OFF, resendSender, type Notifier } from './inquiries/notify';
 import { loadBrand } from './brand';
 import { legalSite, type LegalSite } from './legal';
@@ -65,6 +65,8 @@ export interface AppOptions {
   bookings?: boolean;
   /** The legal pages' texts and states. Defaults to `shared/legal/`, drafts hidden in production; tests pass their own. */
   legal?: LegalSite;
+  /** The Meta Pixel's ID, or null for none. Defaults to `META_PIXEL_ID`; tests pass their own. */
+  metaPixelId?: string | null;
   /**
    * The origin every page request on another host is sent to with a 301
    * (`canonical-host.ts`). Defaults to `PUBLIC_SITE_URL`, the same origin as the
@@ -79,7 +81,12 @@ export function createApp(options: AppOptions = {}): Express {
 
   app.locals.media = options.media === undefined ? mediaFromEnv() : options.media;
   app.locals.bookings = options.bookings ?? bookingsEnabled;
-  app.locals.legal = options.legal ?? legalSite();
+  const legal = options.legal ?? legalSite();
+  app.locals.legal = legal;
+  // The pixel waits for the privacy policy: `hidden` is production without a finished one.
+  const pixel = options.metaPixelId === undefined ? metaPixelId : options.metaPixelId;
+  if (pixel && legal.state.privacy === 'hidden') console.warn('[ads] ad tracking is off: META_PIXEL_ID is set, but the privacy policy is not published yet.');
+  app.locals.metaPixelId = pixel && legal.state.privacy !== 'hidden' ? pixel : null;
   app.locals.notifier =
     options.notifier ??
     (notifyConfig
@@ -99,7 +106,7 @@ export function createApp(options: AppOptions = {}): Express {
   app.disable('x-powered-by');
 
   // CSP, nosniff, framing, referrer and HSTS on every response.
-  app.use(securityHeaders(app.locals.media as MediaConfig | null));
+  app.use(securityHeaders(app.locals.media as MediaConfig | null, Boolean(app.locals.metaPixelId)));
 
   // www and *.up.railway.app pages: a 301 to PUBLIC_SITE_URL. Never /api (the healthcheck).
   app.use(canonicalHost(options.canonicalOrigin === undefined ? siteConfig.url : options.canonicalOrigin));

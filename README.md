@@ -367,6 +367,12 @@ the CSP below).
 - **Logs:** they never contain names, emails or messages. Errors are logged
   by code only.
 
+**Ads** (`shared/campaign.ts`, `src/lib/meta-pixel.ts`): an enquiry or tour booking
+request keeps the four `utm_*` labels its visit started with, never a click ID.
+That needs no consent and sends nothing anywhere. The Meta Pixel is separate: only
+with `META_PIXEL_ID`, only after "Accept", never on `/admin` or `/unsubscribe`, and
+it's told event names only (`PageView`, `Lead`, `Contact`, `Schedule`).
+
 **Booking requests** (when `BOOKINGS_ENABLED`; `docs/BOOKING_DATABASE.md`):
 contact details and the places sent (GPS coordinates only if the traveller
 pressed the button), seen by admins and, for 30 days, by the browser that
@@ -524,6 +530,7 @@ point-in-time recovery).
 | `PUBLIC_SITE_URL` | the public `https://` origin, for canonical links, share previews, the sitemap, `llms.txt` and the email's link; a page asked for on any other host (www, `*.up.railway.app`) gets a 301 to it, `/api/*` never (unset: each request's host, no redirect) |
 | `SITE_INDEXABLE` | `true` opens the site to search engines (and serves `/sitemap.xml` and `/llms.txt`); anything else keeps them out (launch checklist item 21) |
 | `BOOKINGS_ENABLED` | `true` turns booking requests on (`/booking`, its API, the links, *Admin → Bookings*); anything else keeps them off (launch checklist item 24) |
+| `META_PIXEL_ID` | The Meta Pixel's ID (digits). Unset: no pixel, no consent banner, and no Meta host in the CSP. In production it also needs `/privacy` published (launch checklist item 25) |
 | `VITE_CARTO_KEY` | the map's tile key. Read when the client is **built**, so a change needs a redeploy |
 
 Don't set `PORT`; Railway injects it.

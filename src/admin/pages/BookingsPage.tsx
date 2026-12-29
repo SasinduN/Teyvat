@@ -11,6 +11,7 @@ import {
   type BookingStatus,
   type BookingVehicle
 } from '@shared/booking';
+import { campaignLabel } from '@shared/campaign';
 import { useFeatures, useSiteContent } from '@/hooks/useSiteContent';
 import { deleteJson } from '@/lib/api/http';
 import { bookingRequest } from '@/lib/booking-client';
@@ -243,6 +244,12 @@ const Bookings: React.FC = () => {
                     <dd>{[...b.tourStops, ...b.details.stops].map((s) => `${s.label} ${s.address}`.trim()).join(' → ') || 'Direct'}</dd>
                     <dt className="text-[var(--text-secondary)]">Notes</dt>
                     <dd>{b.details.notes || 'None'}</dd>
+                    {b.campaign && campaignLabel(b.campaign) && (
+                      <>
+                        <dt className="text-[var(--text-secondary)]">Came from</dt>
+                        <dd className="break-words" data-campaign>{campaignLabel(b.campaign)}</dd>
+                      </>
+                    )}
                     <dt className="text-[var(--text-secondary)]">History</dt>
                     <dd>{b.history.map((h) => `${h.status} (${h.action}, ${when(h.at)})`).join('; ')}</dd>
                     <dt className="text-[var(--text-secondary)]">Emails</dt>

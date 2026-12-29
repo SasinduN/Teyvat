@@ -10,7 +10,11 @@
  */
 import { z } from './zod';
 
+import { CAMPAIGN_FIELDS, cleanCampaignValue } from './campaign';
 import { INQUIRY_STATUSES } from './database.types';
+
+/** A campaign label: cleaned, and null rather than a refusal when it's no good. */
+const campaignValue = z.unknown().optional().transform(cleanCampaignValue);
 
 export const inquirySubmissionSchema = z.object({
   name: z
@@ -37,6 +41,11 @@ export const inquirySubmissionSchema = z.object({
     .trim()
     .max(5000, 'Please keep your message under 5,000 characters.')
     .default(''),
+  /** Which advert or link the visit came from (`campaign.ts`). */
+  utm_source: campaignValue,
+  utm_medium: campaignValue,
+  utm_campaign: campaignValue,
+  utm_content: campaignValue,
   /** The hidden honeypot. A person never sees it; anything in it marks the enquiry as spam. */
   website: z.string().max(2000).optional()
 });
@@ -51,7 +60,8 @@ export const INQUIRY_INSERT_COLUMNS = [
   'travelers',
   'dates',
   'subject',
-  'message'
+  'message',
+  ...CAMPAIGN_FIELDS
 ] as const satisfies readonly (keyof InquirySubmission)[];
 
 export const inquiryPatchSchema = z.object({

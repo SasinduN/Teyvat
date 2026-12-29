@@ -218,8 +218,8 @@ describe('bookings switched off (the default)', () => {
     // The legal pages' part is `legal.test`'s; here, the features are exactly these.
     const { state } = legalSite();
     const legal = { privacy: state.privacy === 'published', terms: state.terms === 'published' };
-    assert.deepEqual((await (await fetch(`${off.baseUrl}/api/content`)).json()).features, { bookings: false, legal });
-    assert.deepEqual((await (await fetch(`${app.baseUrl}/api/content`)).json()).features, { bookings: true, legal });
+    assert.deepEqual((await (await fetch(`${off.baseUrl}/api/content`)).json()).features, { bookings: false, legal, metaPixelId: null });
+    assert.deepEqual((await (await fetch(`${app.baseUrl}/api/content`)).json()).features, { bookings: true, legal, metaPixelId: null });
   });
 });
 

@@ -7,6 +7,7 @@ import {
   Download,
   Inbox,
   Mail,
+  Megaphone,
   Phone,
   Search,
   ShieldCheck,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 
 import { deleteInquiry, exportUrl, listInquiries, updateInquiry } from '@/lib/api/inquiries';
+import { campaignLabel } from '@shared/campaign';
 import { INQUIRY_STATUSES, type InquiryRow, type InquiryStatus } from '@shared/database.types';
 import { queryKeys } from '@/lib/queryClient';
 import { describeError } from '@/lib/errors';
@@ -267,6 +269,11 @@ export const InquiriesPage: React.FC = () => {
                       <Detail icon={CalendarDays} label="Travel window">
                         {row.dates}
                       </Detail>
+                      {campaignLabel(row) && (
+                        <Detail icon={Megaphone} label="Came from">
+                          <span className="break-words" data-campaign>{campaignLabel(row)}</span>
+                        </Detail>
+                      )}
                     </div>
 
                     {row.message && (
