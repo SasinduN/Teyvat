@@ -35,6 +35,7 @@
 | `0033_site_default_mode.sql` | `site_settings.default_mode` (`light`, the default, `dark` or `auto`): what a first-time visitor sees |
 | `0034_booking_email_audience.sql` | `booking_notifications.audience` (`traveller` or `business`): each reader's email is its own outbox row, sent and retried apart |
 | `0035_campaign_labels.sql` | `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` on `inquiries` and `bookings`: the advert or link the request came from |
+| `0036_media_phone_files.sql` | `media_phone_files`: narrower copies of a library photo for screens under 768 px |
 
 **Where the rules live.** There is no row-level security: every connection is
 the API's single database role. Rules are enforced in two layers:
@@ -442,6 +443,23 @@ One row per image uploaded to R2 (`POST /api/admin/media`). A URL under
 Nothing is deleted automatically. A content save that uses one of our URLs
 takes a share lock on its row, and a library delete takes an update lock, so
 an image can't be deleted at the moment a save starts using it.
+
+## `media_phone_files`
+
+A library photo's phone files (0036, `shared/phone-photos.ts`): copies at 480,
+800 and up to 1200 px, about 200 kB each at most. Screens under 768 px load
+these; everything else loads the photo as before. A photo set's belong to its
+1280 px row. The admin's browser makes them on upload; `npm run
+images:phone-files` makes the missing ones. A photo with none shows as before.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `media_id` | `uuid` | → `media`, `ON DELETE CASCADE`; the library delete removes the R2 objects too |
+| `width` | `integer` | 1–1200; primary key with `media_id` |
+| `key` | `text` unique | `phone/<timestamp>-<random>.<ext>` (CHECKed) |
+| `url` | `text` unique | `R2_PUBLIC_BASE_URL/key`; `media:rebase` moves it |
+| `content_type` | `text` | `image/webp`, or `image/jpeg` from a browser that can't encode WebP |
+| `bytes` | `integer` | 1 B to 1 MB |
 
 ## `image_credits`
 

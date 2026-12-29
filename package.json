@@ -21,6 +21,7 @@
     "brand:audit": "tsx scripts/brand-audit.ts",
     "db:backup": "tsx scripts/db-backup.ts",
     "images:import": "tsx scripts/images-import.ts",
+    "images:phone-files": "tsx scripts/images-phone-files.ts",
     "content:import": "tsx scripts/content-import.ts",
     "media:rebase": "tsx scripts/media-rebase.ts",
     "test": "node scripts/run-tests.mjs",

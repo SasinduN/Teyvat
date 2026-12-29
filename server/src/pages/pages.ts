@@ -38,11 +38,13 @@ import { LEGAL_PAGES } from '../../../shared/legal/document';
 import { pool } from '../db';
 import { describeForLog } from '../http';
 import { DESCRIPTION_MAX, injectDefaultMode, injectHead, injectPalette, injectTextSize, renderHead, type PageEntity, type PageMeta } from './head';
+import { NOT_PHONE_MEDIA, PHONE_MEDIA } from '../../../shared/phone-photos';
 import { fullSrcSet, photoAlt, type PhotoSets } from '../../../shared/photo-assets';
 import { photoResolver } from '../../../shared/public-photos';
 import { DEFAULT_TEXT_SIZE, type TextSize } from '../../../shared/text-size';
 import { NO_BUSINESS_DETAILS, type BusinessDetails } from '../../../shared/business';
 import { loadPageSettings } from '../brand';
+import { loadPhoneSrcSets } from '../media/phone-files';
 import { loadPhotoSets } from '../media/photo-sets';
 import { sendText } from '../compress';
 
@@ -727,9 +729,14 @@ export function pagesRouter(options: { template: string; site: SiteConfig; booki
     // it is fetched once: a phone gets the small file here too, not the 1280 px
     // one as well. Only where the header shows the share image (heroIsShareImage).
     if (heroIsShareImage(path) && resolved.status === 200 && resolved.meta.image) {
-      const srcSet = fullSrcSet(resolved.meta.image, await loadPhotoSets(pool));
+      const { image } = resolved.meta;
+      const [sets, phone] = await Promise.all([loadPhotoSets(pool), loadPhoneSrcSets(pool, image)]);
+      const srcSet = fullSrcSet(image, sets);
       const responsive = srcSet ? ` imagesrcset="${escapeHtml(srcSet)}" imagesizes="100vw"` : '';
-      head += `\n<link rel="preload" as="image" href="${escapeHtml(resolved.meta.image)}"${responsive} fetchpriority="high">`;
+      // A photo with phone files: one preload each side of 768 px, as TravelImage's <picture> chooses.
+      const media = phone[image] ? ` media="${NOT_PHONE_MEDIA}"` : '';
+      if (phone[image]) head += `\n<link rel="preload" as="image" media="${PHONE_MEDIA}" imagesrcset="${escapeHtml(phone[image])}" imagesizes="100vw" fetchpriority="high">`;
+      head += `\n<link rel="preload" as="image" href="${escapeHtml(image)}"${media}${responsive} fetchpriority="high">`;
     }
     res.status(resolved.status).set('Cache-Control', 'no-cache');
     const html = injectDefaultMode(injectPalette(injectTextSize(injectHead(template, head), textSize), palette), defaultMode);

@@ -60,8 +60,9 @@ this file or anywhere else in git.
 | AP | Admin → Appearance (handoff Task 7): the theme picker as a top-bar panel, plus a default mode for first visits (`site_settings.default_mode`, 0033) | done (#76) |
 | BE | Booking emails (handoff Task 13): the traveller and the business get separate ones (0034), several `NOTIFY_EMAIL_TO` addresses, Admin → Bookings' Delete | done (#80) |
 | LP | Legal pages (handoff Task 13): `/privacy` and `/terms`, drafts hidden in production until the client's questions are answered | done (#81) |
-| LA | The client's answers in the legal pages, open enquiries and bookings deleted 12 months after the last change and the trip, no licence claims (handoff Task 14) | in review |
-| AD | Ad measurement (handoff Task 12, Part B): the Meta Pixel behind a consent banner, and campaign labels on enquiries and tour booking requests (0035) | in review |
+| LA | The client's answers in the legal pages, open enquiries and bookings deleted 12 months after the last change and the trip, no licence claims (handoff Task 14) | done (#82) |
+| AD | Ad measurement (handoff Task 12, Part B): the Meta Pixel behind a consent banner, and campaign labels on enquiries and tour booking requests (0035) | done (#83) |
+| PI | Phone photos (handoff Task 15, Part A): about 200 kB at most on screens under 768 px, for uploads and photo sets (`media_phone_files`, 0036, `npm run images:phone-files`) | in review |
 
 Update the Status column when a phase lands.
 
@@ -80,6 +81,8 @@ Update the Status column when a phase lands.
     (`src/admin/components/ImagePicker.tsx`): upload, library or URL.
   - Nothing is deleted from R2 automatically; only a library delete removes
     an object.
+  - Public photos go through `TravelImage`: on phones it offers only a photo's phone files
+    (`shared/phone-photos.ts`), and the head's preload must match it (`browser-phone-photos`, `phone-files`).
   - Image URLs must be on the allow-list in `shared/image-hosts.ts` (Unsplash,
     R2's custom domain `images.` on the brand's domain, the R2 origin, and
     `R2_PREVIOUS_PUBLIC_BASE_URL`'s during a move). The same list builds the CSP's

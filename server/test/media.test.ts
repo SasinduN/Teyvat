@@ -55,7 +55,7 @@ before(async () => {
 
 beforeEach(async () => {
   await resetContent();
-  await pool.query('truncate public.media');
+  await pool.query('truncate public.media, public.media_phone_files');
   store.objects.clear();
   store.failures.put = false;
   store.failures.delete = false;

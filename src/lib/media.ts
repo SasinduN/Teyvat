@@ -13,6 +13,7 @@ import {
   type MediaUsage
 } from '@shared/api';
 import { SNIFF_BYTES, sniffImage, SVG_REFUSED, TYPE_REFUSED } from '@shared/image-sniff';
+import { makePhoneFiles, type PhoneFile } from '@shared/phone-photos';
 import { MAX_CANVAS_AREA, MAX_WIDTH, targetSize } from '@shared/image-size';
 import { ApiRequestError, getJson } from '@/lib/api/http';
 
@@ -72,11 +73,11 @@ function makeCanvas(width: number, height: number): AnyCanvas {
   return canvas;
 }
 
-async function encode(canvas: AnyCanvas, type: string): Promise<Blob | null> {
+async function encode(canvas: AnyCanvas, type: string, quality = QUALITY): Promise<Blob | null> {
   if ('convertToBlob' in canvas) {
-    return canvas.convertToBlob({ type, quality: QUALITY }).catch(() => null);
+    return canvas.convertToBlob({ type, quality }).catch(() => null);
   }
-  return new Promise((resolve) => canvas.toBlob(resolve, type, QUALITY));
+  return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
 /** iOS frees canvas memory only when the canvas shrinks; it counts it page-wide. */
@@ -245,14 +246,74 @@ export function uploadImage(
   });
 }
 
-/** Prepare, then upload: what every upload button does. */
+/**
+ * The prepared photo's phone files (`shared/phone-photos.ts`), encoded as `prepareImage` does.
+ * Throws if this browser can't: the photo is uploaded by then, and works without them.
+ */
+export async function preparePhoneFiles(photo: Blob): Promise<PhoneFile<Blob>[]> {
+  const bitmap = await createImageBitmap(photo);
+  try {
+    return await makePhoneFiles(
+      bitmap.width,
+      async (width, quality) => {
+        const canvas = makeCanvas(width, Math.max(1, Math.round((bitmap.height * width) / bitmap.width)));
+        try {
+          const ctx = canvas.getContext('2d') as AnyContext | null;
+          if (!ctx) throw new ImagePrepError(TOO_LARGE_TO_PROCESS);
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          let blob = await encode(canvas, 'image/webp', quality / 100);
+          if (!blob || blob.type !== 'image/webp') {
+            ctx.globalCompositeOperation = 'destination-over';
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            blob = await encode(canvas, 'image/jpeg', quality / 100);
+          }
+          if (!blob || blob.size === 0) throw new ImagePrepError(TOO_LARGE_TO_PROCESS);
+          return blob;
+        } finally {
+          release(canvas);
+        }
+      },
+      (blob) => blob.size
+    );
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function uploadPhoneFile(id: string, { width, file }: PhoneFile<Blob>): Promise<void> {
+  const res = await fetch(`${API_ROUTES.admin.media}/${encodeURIComponent(id)}/phone-files?width=${width}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', Accept: 'application/json' },
+    body: file
+  });
+  // 409: it has that width already.
+  if (!res.ok && res.status !== 409) throw errorFrom(res.status, await res.text());
+}
+
+/** Shown when a photo went up but its phone files didn't. */
+export const PHONE_FILES_FAILED =
+  'The photo is uploaded, but its smaller versions for phones aren’t, so it will load slowly on them. Delete it and upload it again to retry.';
+
+/**
+ * Prepare, upload, then its phone files: what every upload button does. The photo is kept if only
+ * the phone files fail, and `phoneFiles` says so.
+ */
 export async function prepareAndUpload(
   file: File,
   folder: string,
   onProgress?: (fraction: number) => void
-): Promise<MediaItem> {
+): Promise<MediaItem & { phoneFiles: boolean }> {
   const prepared = await prepareImage(file);
-  return uploadImage(prepared.blob, folder, onProgress);
+  const item = await uploadImage(prepared.blob, folder, onProgress);
+  try {
+    // Widest first: if one fails, no phone is left with only a tiny one.
+    for (const phoneFile of await preparePhoneFiles(prepared.blob)) await uploadPhoneFile(item.id, phoneFile);
+    return { ...item, phoneFiles: true };
+  } catch {
+    return { ...item, phoneFiles: false };
+  }
 }
 
 /* ---------------------------------------------------------------- library */

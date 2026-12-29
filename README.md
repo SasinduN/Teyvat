@@ -184,6 +184,7 @@ npm run build && npm start     # everything on http://localhost:8081
 | `npm run brand:audit` | Read-only: table, id and column of rows that still name an earlier brand or the placeholder, never the text (`--prod`) |
 | `npm run media:rebase` | Move stored image URLs, the media library and the photo credits to a new R2 base (`--from`, `--to`, `--dry-run`, `--verify-files`, `--prod`). Safe to run twice. [`docs/runbooks/move-r2-to-client.md`](docs/runbooks/move-r2-to-client.md) |
 | `npm run images:import` | Copy the Wikimedia photos the content uses into R2 and repoint rows and credits (`--dry-run`, `--prod`) |
+| `npm run images:phone-files` | Make the smaller phone versions (about 200 kB at most) of library photos that have none (`--dry-run`, `--prod`). Only adds files; safe to run twice |
 | `npm run content:import` | Researched destinations and attractions (`scripts/content/places.json`) into the database as drafts, photos to R2 with credits; never overwrites an admin's edit (`--dry-run`, `--prod`, `--skip-photos`) |
 
 These four use the local database. **`--prod`** runs one against production
@@ -489,7 +490,7 @@ point-in-time recovery).
   no `sslmode`: its traffic never leaves Railway's private network. It logs a
   warning at start-up if given anything else.
 - The scripts that reach production from a laptop with `--prod`
-  (`admin:create`, `images:audit`, `brand:audit`, `images:import`, `content:import`, `media:rebase`) read
+  (`admin:create`, `images:audit`, `brand:audit`, `images:import`, `images:phone-files`, `content:import`, `media:rebase`) read
   `PROD_DATABASE_URL`: the Postgres service's `DATABASE_PUBLIC_URL` with
   `?sslmode=require`. That is encrypted but not authenticated, because
   Railway's proxy certificate is self-signed.

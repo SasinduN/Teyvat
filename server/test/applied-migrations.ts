@@ -51,6 +51,7 @@ export const APPLIED_MIGRATIONS: Readonly<Record<string, string>> = {
   '0033_site_default_mode.sql': '57ddecf1177a4f6348df9d3325f46e724d3aefd59dbf054d14870ff5ad25408d',
   '0034_booking_email_audience.sql': 'e5cd2bcf1cd3ab5dc0db65c37b9fd24947f36461fa87297540df7663aff497d9',
   '0035_campaign_labels.sql': 'dba70e10aefa89487b95631439b8bcc4d5530d0771856d789082d27834b65c49',
+  '0036_media_phone_files.sql': 'abcee0042e2459c04e03e3ae5fd7dc49ad4bf5b943eda4ea5a3c6d80786c13ee',
 };
 
 /** A migration's hash, as listed above: SHA-256 of its text with \r\n as \n. */

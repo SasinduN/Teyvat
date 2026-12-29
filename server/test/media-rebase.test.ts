@@ -77,7 +77,7 @@ before(async () => {
 
 beforeEach(async () => {
   await resetContent();
-  await pool.query('truncate public.media, public.image_credits');
+  await pool.query('truncate public.media, public.media_phone_files, public.image_credits');
   // resetContent leaves the vehicle categories alone; the seed's have no image.
   await pool.query('update public.booking_vehicles set image_url = null');
 }, HOOK_TIMEOUT);

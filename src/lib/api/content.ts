@@ -8,6 +8,7 @@
 import { documentBrand } from '@/lib/brand';
 import { API_ROUTES, type SiteContentPayload, type SiteFeatures } from '@shared/api';
 import { registerPhotoSets } from '@shared/photo-assets';
+import { registerPhoneFiles } from '@shared/phone-photos';
 import {
   toArticle,
   toAttraction,
@@ -100,6 +101,7 @@ export const EMPTY_CONTENT: SiteContent = {
 export async function fetchSiteContent(): Promise<SiteContent> {
   const payload = await getJson<SiteContentPayload>(API_ROUTES.content);
   registerPhotoSets(payload.photoSets);
+  registerPhoneFiles(payload.phoneSrcSets);
 
   return {
     destinations: payload.destinations.map(toDestination),

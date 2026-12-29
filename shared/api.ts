@@ -25,6 +25,7 @@ import type {
 import type { ImageCreditRow, PublicImageCredit } from './image-credits';
 import type { LegalPageId } from './legal/document';
 import type { PhotoSets } from './photo-assets';
+import type { PhoneSrcSets } from './phone-photos';
 import type { TourStopInput, TourStopPayload } from './tour-stops';
 
 export const API_ROUTES = {
@@ -107,6 +108,8 @@ export interface SiteContentPayload {
   imageCredits: PublicImageCredit[];
   /** The photos now in R2, with their widths, so `srcset` knows them. */
   photoSets: PhotoSets;
+  /** The phone files of the photos above, by the photo's URL (`shared/phone-photos.ts`). */
+  phoneSrcSets: PhoneSrcSets;
   /** What the server has switched on (`BOOKINGS_ENABLED`), and the finished legal pages. */
   features: SiteFeatures;
 }
