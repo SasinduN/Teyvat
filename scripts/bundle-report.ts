@@ -40,6 +40,8 @@ const PAGES: [string, string, boolean][] = [
   ['Booking', 'src/pages/BookingPage.tsx', false],
   ['About', 'src/pages/AboutPage.tsx', false],
   ['Photo credits', 'src/pages/PhotoCreditsPage.tsx', false],
+  ['Tour category', 'src/pages/TourCategoryPage.tsx', false],
+  ['Legal pages', 'src/pages/LegalPage.tsx', false],
   ['Wishlist', 'src/pages/WishlistPage.tsx', false],
   ['Unsubscribe', 'src/pages/UnsubscribePage.tsx', false],
   ['404', 'src/pages/NotFoundPage.tsx', false],

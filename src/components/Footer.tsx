@@ -21,6 +21,13 @@ const Social: React.FC<{ href: string | null | undefined; label: string; classNa
     </a>
   ) : null;
 
+/**
+ * A legal page's link: the address in Admin → Settings when there is one, else the site's own
+ * page once it's published (`features.legal`), else nothing.
+ */
+const PolicyLink: React.FC<{ setting: string | undefined; own: string | null; className: string; children: React.ReactNode }> = ({ setting, own, className, children }) =>
+  setting ? <a href={setting} className={className}>{children}</a> : own ? <Link to={own} className={className}>{children}</Link> : null;
+
 /** A link in the bottom row; unset (no URL, or a placeholder), nothing: never an `<a>` without an `href`. */
 const LegalLink: React.FC<{ href: string | undefined; children: React.ReactNode }> = ({ href, children }) =>
   href ? (
@@ -33,7 +40,10 @@ export const Footer: React.FC = () => {
   const settings = useSiteSettings();
   const brand = useBrand();
   // The header's links, flat: the tour categories under All tours (0030).
-  const links = navLinks(useFeatures(), useTourCategories());
+  const features = useFeatures();
+  const links = navLinks(features, useTourCategories());
+  const ownPrivacy = features.legal.privacy ? paths.privacy : null;
+  const ownTerms = features.legal.terms ? paths.terms : null;
   const { available: wishlistAvailable } = useWishlist();
   const [email, setEmail] = useState('');
   /** The spam trap: a person never sees it, so it stays empty. */
@@ -184,12 +194,12 @@ export const Footer: React.FC = () => {
                 <p className="text-sm leading-relaxed text-white/80" data-newsletter-consent>
                   By subscribing you agree to receive occasional emails from us. You can unsubscribe at any time
                   from the link in every email.
-                  {settings.privacyUrl && (
+                  {(settings.privacyUrl || ownPrivacy) && (
                     <>
                       {' '}See our{' '}
-                      <a href={settings.privacyUrl} className="underline underline-offset-2 hover:text-white">
+                      <PolicyLink setting={settings.privacyUrl} own={ownPrivacy} className="underline underline-offset-2 hover:text-white">
                         Privacy Policy
-                      </a>
+                      </PolicyLink>
                       .
                     </>
                   )}
@@ -206,8 +216,8 @@ export const Footer: React.FC = () => {
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
             {wishlistAvailable && <Link to={paths.wishlist} className="hover:text-white transition-colors">Wishlist</Link>}
             <Link to={paths.photoCredits} className="hover:text-white transition-colors">Photo Credits</Link>
-            <LegalLink href={settings.privacyUrl}>Privacy Policy</LegalLink>
-            <LegalLink href={settings.termsUrl}>Terms of Service</LegalLink>
+            <PolicyLink setting={settings.privacyUrl} own={ownPrivacy} className="hover:text-white transition-colors">Privacy Policy</PolicyLink>
+            <PolicyLink setting={settings.termsUrl} own={ownTerms} className="hover:text-white transition-colors">Terms of Service</PolicyLink>
             <LegalLink href={settings.sustainabilityUrl}>Sustainability Pledge</LegalLink>
           </div>
         </div>

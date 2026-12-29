@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import type { ContentTableName, InquiryStatus } from '@shared/database.types';
+import type { LegalPageId } from '@shared/legal/document';
 
 /**
  * One QueryClient for the whole app.
@@ -34,6 +35,7 @@ export interface InquiryFilters {
  */
 export const queryKeys = {
   siteContent: ['site-content'] as const,
+  legal: (page: LegalPageId) => ['legal', page] as const,
 
   /** Outside the `admin` prefix, so clearing the admin cache on sign-out keeps it. */
   currentUser: ['auth', 'me'] as const,
