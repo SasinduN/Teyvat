@@ -154,6 +154,30 @@ describe('photos on a phone, in Chrome', { skip, timeout: 4 * 60_000 }, () => {
     assert.ok((await page.evaluate<number>('window.__cls')) < 0.01);
   });
 
+  for (const width of [375, 390, 412]) {
+    for (const dpr of [2, 3]) {
+      test(`home at ${width} px, pixel ratio ${dpr}: the preload, the server's photo and React's are one file, fetched once`, async () => {
+        await visit('/', width, dpr);
+        await loaded('.te-hero-slide[data-active=true] img');
+        await sleep(300);
+        const { preload, source } = await page.evaluate<Record<'preload' | 'source', (string | null)[]>>(`(() => {
+          const link = [...document.head.querySelectorAll('link[rel=preload][as=image]')].filter((l) => !l.media || matchMedia(l.media).matches);
+          const source = document.querySelector('.te-hero-slide[data-active=true] source');
+          return { preload: link.length === 1 ? [link[0].media, link[0].imageSrcset, link[0].imageSizes] : [String(link.length)], source: [source.media, source.srcset, source.sizes] };
+        })()`);
+        assert.deepEqual(preload, source, 'the preload offers what the <picture> offers');
+        const shown = await current('.te-hero-slide[data-active=true] img');
+        // The first slide's photo in any size; the sections below have photos of their own.
+        const { rows } = await pool.query<{ url: string }>('select p.url from public.media_phone_files p join public.media m on m.id = p.media_id where m.url = $1', [photos[0]]);
+        const files = [photos[0], ...rows.map((row) => row.url)].map((url) => url.slice(BASE.length + 1));
+        assert.ok(files.length > 3, 'precondition: its phone files');
+        assert.deepEqual(requested.filter((key) => files.includes(key)), [shown.slice(BASE.length + 1)], 'one request: the file on screen');
+        assert.match(shown, /\/phone\//);
+        assert.ok(await page.evaluate<boolean>(`document.querySelector('#root').hasAttribute('data-ssr')`), 'server-rendered');
+      });
+    }
+  }
+
   for (const [path, selector] of [['/tours/island-in-7-days', '.te-page-hero img'], ['/destinations/galle', '.te-page-hero img'], ['/tours', '.te-page-hero img']] as const) {
     test(`${path} at 390 px, pixel ratio 3: phone files only`, async () => {
       await visit(path, 390, 3);

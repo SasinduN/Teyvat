@@ -62,7 +62,8 @@ this file or anywhere else in git.
 | LP | Legal pages (handoff Task 13): `/privacy` and `/terms`, drafts hidden in production until the client's questions are answered | done (#81) |
 | LA | The client's answers in the legal pages, open enquiries and bookings deleted 12 months after the last change and the trip, no licence claims (handoff Task 14) | done (#82) |
 | AD | Ad measurement (handoff Task 12, Part B): the Meta Pixel behind a consent banner, and campaign labels on enquiries and tour booking requests (0035) | done (#83) |
-| PI | Phone photos (handoff Task 15, Part A): about 200 kB at most on screens under 768 px, for uploads and photo sets (`media_phone_files`, 0036, `npm run images:phone-files`) | in review |
+| PI | Phone photos (handoff Task 15, Part A): about 200 kB at most on screens under 768 px, for uploads and photo sets (`media_phone_files`, 0036, `npm run images:phone-files`) | done (#84) |
+| SSR | Server-rendered first screens (`docs/plans/server-rendered-headers.md`): PR 1 the plumbing and home; PR 2 every other page's header | in review (PR 1) |
 
 Update the Status column when a phase lands.
 
@@ -123,8 +124,8 @@ Update the Status column when a phase lands.
     headings and the wordmark (`--font-heading`, `--font-wordmark`); Allura 400 only for
     accent words (`--font-accent`). A new weight is a new `@font-face`.
   - Preloaded (`index.html`): DM Sans 400 and Playfair 600 (without Playfair's, every page's
-    LCP came later in Lighthouse). Not Allura: preloading it cost the home page more than it
-    gave; it swaps in over its measured fallback instead.
+    LCP came later in Lighthouse). Not Allura, which swaps in over its measured
+    fallback, except on home: Express preloads it with the server's first screen (`accentFontPreload`).
   - One heading weight ships: headings have `font-synthesis-weight: none` (a `font-bold`
     heading uses 600, never a faked bold) and lining figures.
   - **Accent words** go only through `<Accent>` (`.te-accent`): in a heading, at most 24
@@ -508,6 +509,16 @@ Update the Status column when a phase lands.
     to what's collected, stored, deleted or sent elsewhere changes `privacy.ts` in the same PR.**
     `legal.test`, `browser-legal`.
     **The company has no tourism licence yet:** nothing may say or suggest it has (`licence-claims`).
+  - **The first screen is server-rendered** (`docs/plans/server-rendered-headers.md`; home only in
+    PR 1): Express puts the Navbar and the page's header inside `#root[data-ssr]`, rendered by the
+    app's own components (`src/ssr/first-screen.tsx`, built into `dist/.ssr/`, never served) from
+    the same payload as `/api/content` (`loadContentPayload`, `toSiteContent`). `main.tsx` waits
+    for the content and the page's chunk (`lazyPage`), then React's first render replaces it with
+    identical markup: never hydration. Anything in `SiteFrame`, the `Navbar` or a header must not
+    touch `window`, `document` or storage while rendering, and per-visitor state needs a server
+    snapshot (the wishlist: nothing saved; the theme toggle: both icons, CSS picks one). A failure
+    sends the empty shell. `Server-Timing` on every page. `ssr.test`, `browser-ssr-no-js`,
+    `browser-ssr-handover` (identical pixels before and after; painted with its fonts, no later LCP or shift from React).
   - `GET /llms.txt` (llmstxt.org) is Markdown built per request from the
     published rows and `paths`, like the sitemap, and only when
     `SITE_INDEXABLE` is true. Row text goes through `markdownText`.
@@ -532,7 +543,9 @@ Agreed, not started. Each one gets its own plan first.
   and not before: the seeded `rating` columns stay in the database and the admin API,
   and are neither shown nor in `/api/content` (`no-ratings`).
 - **Remove `'unsafe-inline'` from `style-src`:** it is there only for the `<style>` the
-  admin's toasts (Sonner) inject.
+  admin's toasts (Sonner) inject. The server-rendered first screen also writes each photo's
+  focal point as `style="object-position:…"` (`TravelImage`): those need a class, or a CSS
+  custom property set by a stylesheet, first (`ssr.test` lists every `style=`).
 - **Booking flow fixes:** Sasindu will list them.
 - **Mobile performance to 90** (`docs/reviews/audit-2026-11.md`, "Left"): measure
   production first; then server-rendered page headers or a smaller entry, each its own plan.

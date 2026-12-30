@@ -21,7 +21,8 @@
     <!-- The fonts are self-hosted (src/styles/fonts.css). Preloaded: DM Sans's body weight and
          the heading serif (without it, every page's headline came later in Lighthouse). Not
          the accent script: it swaps in over its measured fallback without moving anything
-         (browser-font-swap), and preloading it cost the home page more than it gave. -->
+         (browser-font-swap). Home is the exception: its headline is in the server's HTML, so
+         Express preloads the accent script there (server/src/pages/first-screen.ts). -->
     <link rel="preload" as="font" type="font/woff2" href="/node_modules/@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2" crossorigin>
     <link rel="preload" as="font" type="font/woff2" href="/node_modules/@fontsource/playfair-display/files/playfair-display-latin-600-normal.woff2" crossorigin>
     <!-- Leaflet's stylesheet is loaded by src/lib/leaflet.ts, only on pages with a map. -->

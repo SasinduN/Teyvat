@@ -47,6 +47,8 @@ import { loadPageSettings } from '../brand';
 import { loadPhoneSrcSets } from '../media/phone-files';
 import { loadPhotoSets } from '../media/photo-sets';
 import { sendText } from '../compress';
+import { loadContentPayload, siteFeatures } from '../routes/content';
+import { accentFontPreload, firstScreen as loadFirstScreen, injectFirstScreen, type FirstScreen } from './first-screen';
 
 type Resolved = { redirect: string } | { status: 200 | 404; meta: PageMeta; noindexHeader?: boolean };
 
@@ -629,10 +631,22 @@ export async function llmsTxt(origin: string, brand: Brand = BRAND, legal: Legal
  * `robots.txt`, `sitemap.xml`, `llms.txt`, and every other GET that reaches it (after the
  * API and the static files): the page shell with that page's status and head.
  */
-export function pagesRouter(options: { template: string; site: SiteConfig; bookings?: boolean; legal?: LegalSite }): Router {
+export function pagesRouter(options: {
+  template: string;
+  site: SiteConfig;
+  bookings?: boolean;
+  legal?: LegalSite;
+  metaPixelId?: string | null;
+  /** The server-rendered first screen (`./first-screen.ts`); none, and every page renders in the browser. */
+  firstScreen?: FirstScreen;
+  /** The accent font's address (`accentFont`), preloaded with a first screen that uses it. */
+  accentFont?: string | null;
+}): Router {
   const { template, site } = options;
   const features = { bookings: options.bookings === true };
   const legal = options.legal ?? legalSite();
+  const firstScreen = options.firstScreen ?? loadFirstScreen('');
+  const contentFeatures = siteFeatures({ bookings: features.bookings, legal, metaPixelId: options.metaPixelId });
   const router = Router();
 
   router.get('/robots.txt', (req, res) => {
@@ -695,6 +709,10 @@ export function pagesRouter(options: { template: string; site: SiteConfig; booki
     }
 
     const origin = originOf(req, site);
+    // What the page cost on the server, in ms: the Server-Timing header (Lighthouse and DevTools show it).
+    const timing: string[] = [];
+    const since = (name: string, start: number) => timing.push(`${name};dur=${(performance.now() - start).toFixed(1)}`);
+    let started = performance.now();
     let resolved: Resolved;
     let textSize: TextSize = DEFAULT_TEXT_SIZE;
     let palette: Palette = DEFAULT_PALETTE;
@@ -714,6 +732,7 @@ export function pagesRouter(options: { template: string; site: SiteConfig; booki
       return;
     }
 
+    since('db', started);
     if ('redirect' in resolved) {
       res.redirect(301, resolved.redirect);
       return;
@@ -738,8 +757,25 @@ export function pagesRouter(options: { template: string; site: SiteConfig; booki
       if (phone[image]) head += `\n<link rel="preload" as="image" media="${PHONE_MEDIA}" imagesrcset="${escapeHtml(phone[image])}" imagesizes="100vw" fetchpriority="high">`;
       head += `\n<link rel="preload" as="image" href="${escapeHtml(image)}"${media}${responsive} fetchpriority="high">`;
     }
-    res.status(resolved.status).set('Cache-Control', 'no-cache');
-    const html = injectDefaultMode(injectPalette(injectTextSize(injectHead(template, head), textSize), palette), defaultMode);
+    // The first screen in the HTML (home only for now): the same content /api/content sends,
+    // drawn by the app's own components. Any failure sends the empty shell, as before.
+    let markup: string | null = null;
+    if (resolved.status === 200 && (await firstScreen.covers(path))) {
+      try {
+        started = performance.now();
+        const payload = await loadContentPayload(contentFeatures);
+        since('content', started);
+        started = performance.now();
+        markup = await firstScreen.render(path, payload);
+        since('render', started);
+      } catch (error) {
+        console.error(`[pages] couldn't load the first screen's content: ${describeForLog(error)}`);
+      }
+    }
+    if (markup) head += accentFontPreload(markup, options.accentFont ?? null);
+    let html = injectDefaultMode(injectPalette(injectTextSize(injectHead(template, head), textSize), palette), defaultMode);
+    if (markup) html = injectFirstScreen(html, markup);
+    res.status(resolved.status).set('Cache-Control', 'no-cache').set('Server-Timing', timing.join(', '));
     await sendText(req, res, html, 'html');
   });
 
