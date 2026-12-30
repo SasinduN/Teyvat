@@ -88,7 +88,8 @@ off in a pull request, so the history shows when each was done.
 
       **Blocks:** go-live. **Who:** Cloudflare admin + developer.
 - [ ] **10. Verify a sending domain in Resend.** Then set `NOTIFY_EMAIL_FROM`
-      to an address on it, and add other recipients if you want them. Until
+      to an address on it, and add other recipients if you want them
+      (`NOTIFY_EMAIL_TO`, separated by commas). Until
       then, alert emails only reach the Resend account's own address.
       **Blocks:** alert emails to anyone else. **Who:** DNS admin + owner.
 - [ ] **11. Raise HSTS** from one day to a year
@@ -105,8 +106,11 @@ off in a pull request, so the history shows when each was done.
       spam 30 days). **It must also cover the newsletter:** the address
       and when it was given are kept until the subscriber unsubscribes
       (which deletes it), and its rate limit keeps IP addresses for 24 hours
-      (README, "Newsletter"). The Footer's consent line links to it. Publish all three
-      and set their URLs in *Admin → Settings*.
+      (README, "Newsletter"). The Footer's consent line links to it.
+      **Drafted:** `/privacy` and `/terms` (`shared/legal/`). Each stays a 404 in
+      production until its last `[CLIENT TO CONFIRM]` question is answered in the
+      text; then it's published and the footer links it. A URL in *Admin →
+      Settings* wins over ours. Sustainability still needs a page and its URL.
       **Blocks:** go-live, since the site collects personal data. **Who:**
       Owner (legal review advised) + content editor.
 - [ ] **13. Real contact details** in *Admin → Settings*: postal address,
@@ -168,7 +172,8 @@ off in a pull request, so the history shows when each was done.
       - the privacy policy (item 12) covers booking requests: contact details
         and the places sent (GPS coordinates only if the traveller chose
         them), kept 12 months after a request ends (completed, declined or
-        cancelled), open ones until staff close them; rate limits keep IP
+        cancelled), open ones 12 months after their last change or the
+        trip, whichever is later; rate limits keep IP
         addresses for 24 hours; status emails go through Resend;
       - booking terms (a request, not a reservation; price agreed after);
       - a verified Resend sender, or travellers get no status emails.
@@ -197,6 +202,14 @@ off in a pull request, so the history shows when each was done.
       `/sitemap.xml` and `/llms.txt` list the pages, then submit the sitemap
       in Google Search Console.
       **Blocks:** search traffic. **Who:** Railway admin + owner.
+
+- [ ] **25. Turn on the Meta Pixel:** once `/privacy` is published (12), set
+      `META_PIXEL_ID` on the API service. In Meta's Events Manager, first turn
+      **off** "Automatic advanced matching" and "Track events automatically
+      without code": the site already refuses the automatic events, and the
+      privacy policy says no personal details are sent. Then accept the banner
+      on the live site and check `PageView` arrives in Events Manager.
+      **Blocks:** measuring ads. **Who:** Railway admin + the ad account's owner.
 
 ## Always
 

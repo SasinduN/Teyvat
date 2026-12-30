@@ -4,6 +4,7 @@
  */
 import { API_ROUTES, type InquiryCounts } from '@shared/api';
 import type { InquiryRow, InquiryStatus } from '@shared/database.types';
+import { visitCampaign } from '@/lib/campaign';
 import { deleteJson, getJson, patchJson, postJson } from '@/lib/api/http';
 
 /** What the public `InquiryModal` collects. */
@@ -29,7 +30,7 @@ export interface InquiryDraft {
  * shows as it is.
  */
 export async function submitInquiry(draft: InquiryDraft): Promise<void> {
-  await postJson(API_ROUTES.inquiries, draft);
+  await postJson(API_ROUTES.inquiries, { ...draft, ...visitCampaign() });
 }
 
 /* -------------------------------------------------------------- admin side */

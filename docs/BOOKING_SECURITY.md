@@ -26,7 +26,9 @@ The security review of the friend import's bookings, and what changed.
   submits, refuses and crashes a request and checks the logs for its name,
   email, notes, pickup and IP.
 - **Emails** (Resend, already used for enquiries): the reference and status
-  only, no places; to the traveller and `NOTIFY_EMAIL_TO`.
+  only, no places. The traveller and `NOTIFY_EMAIL_TO` get separate messages
+  (0034), so neither address is in the other's, in any header; each is retried
+  on its own. A guest's API reply shows only their own email's state.
 - **GPS**: only when the visitor presses "Use my current location", which
   says beforehand what happens (read once, kept on the page unless sent,
   never tracked). One `getCurrentPosition`, no cached reading, 15 s limit; no

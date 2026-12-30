@@ -33,18 +33,22 @@ import { paths, TOUR_CATEGORY_PATH_SEGMENT } from '../../../shared/site-paths';
 import { SLUG_PATTERN } from '../../../shared/content-schema';
 import { escapeHtml } from '../../../shared/html';
 import type { SiteConfig } from '../env';
+import { legalSite, publishedLegalPages, type LegalSite } from '../legal';
+import { LEGAL_PAGES } from '../../../shared/legal/document';
 import { pool } from '../db';
 import { describeForLog } from '../http';
 import { DESCRIPTION_MAX, injectDefaultMode, injectHead, injectPalette, injectTextSize, renderHead, type PageEntity, type PageMeta } from './head';
+import { NOT_PHONE_MEDIA, PHONE_MEDIA } from '../../../shared/phone-photos';
 import { fullSrcSet, photoAlt, type PhotoSets } from '../../../shared/photo-assets';
 import { photoResolver } from '../../../shared/public-photos';
 import { DEFAULT_TEXT_SIZE, type TextSize } from '../../../shared/text-size';
 import { NO_BUSINESS_DETAILS, type BusinessDetails } from '../../../shared/business';
 import { loadPageSettings } from '../brand';
+import { loadPhoneSrcSets } from '../media/phone-files';
 import { loadPhotoSets } from '../media/photo-sets';
 import { sendText } from '../compress';
-import { loadContentPayload } from '../routes/content';
-import { firstScreen as loadFirstScreen, injectFirstScreen, type FirstScreen } from './first-screen';
+import { loadContentPayload, siteFeatures } from '../routes/content';
+import { accentFontPreload, firstScreen as loadFirstScreen, injectFirstScreen, type FirstScreen } from './first-screen';
 
 type Resolved = { redirect: string } | { status: 200 | 404; meta: PageMeta; noindexHeader?: boolean };
 
@@ -344,7 +348,7 @@ async function tourCategoryPage(slug: string, brand: Brand): Promise<Resolved> {
  */
 const HERO_IS_SHARE_IMAGE: ReadonlySet<string> = new Set([
   paths.home, paths.destinations, paths.explore, paths.whenToGo, paths.tours, paths.journal,
-  paths.experiences, paths.plan, paths.photoCredits, paths.wishlist
+  paths.experiences, paths.plan, paths.photoCredits, paths.wishlist, paths.privacy, paths.terms
 ]);
 
 export function heroIsShareImage(path: string): boolean {
@@ -357,7 +361,8 @@ export async function resolvePage(
   path: string,
   query: URLSearchParams,
   features = { bookings: false },
-  brand: Brand = BRAND
+  brand: Brand = BRAND,
+  legal: LegalSite = legalSite()
 ): Promise<Resolved> {
   const notFound = () => notFoundFor(brand);
   const fixedMeta = (name: PageName): Pick<PageMeta, 'title' | 'description'> => ({
@@ -420,6 +425,29 @@ export async function resolvePage(
         // As the page's own breadcrumbs: Home, its list, the row.
         breadcrumbs: [{ name: CRUMB_NAMES.home, path: paths.home }, page.list, { name: row.title, path: page.path(slug) }],
         ...(entity ? { entity } : {})
+      }
+    };
+  }
+
+  // The legal pages: finished, a page like any other; a draft, readable but never indexed; hidden, a 404.
+  const legalPage = LEGAL_PAGES.find((id) => path === paths[id]);
+  if (legalPage) {
+    const state = legal.state[legalPage];
+    if (state === 'hidden') return notFound();
+    const first = await firstImage('hero_slides');
+    const image = first?.image ?? null;
+    if (state === 'draft') {
+      return { status: 200, noindexHeader: true, meta: { ...fixedMeta(legalPage), path: null, image, type: 'website', noindex: true } };
+    }
+    return {
+      status: 200,
+      meta: {
+        ...fixedMeta(legalPage),
+        path,
+        image,
+        imageAlt: altFor(image, await loadPhotoSets(pool), first?.label ?? brand.name),
+        type: 'website',
+        breadcrumbs: [{ name: CRUMB_NAMES.home, path: paths.home }, { name: CRUMB_NAMES[legalPage], path }]
       }
     };
   }
@@ -526,7 +554,7 @@ export function robotsTxt(origin: string, indexable: boolean): string {
 const STARTED_ON = new Date().toISOString().slice(0, 10);
 
 /** Every published page, for the sitemap: the fixed pages, then each row's, each with its `<lastmod>`. */
-export async function sitemapXml(origin: string, deployedOn = STARTED_ON): Promise<string> {
+export async function sitemapXml(origin: string, deployedOn = STARTED_ON, legal: LegalSite = legalSite()): Promise<string> {
   const tables = [
     ['destinations', paths.destination],
     ['featured_experiences', paths.experience],
@@ -535,6 +563,8 @@ export async function sitemapXml(origin: string, deployedOn = STARTED_ON): Promi
     ['articles', paths.article]
   ] as const;
   const entries: { loc: string; lastmod?: string }[] = Object.keys(FIXED_PAGES).map((path) => ({ loc: origin + path, lastmod: deployedOn }));
+  // The finished legal pages, each with its text's own date.
+  for (const page of publishedLegalPages(legal)) entries.push({ loc: origin + paths[page], lastmod: legal.text[page](BRAND).updated });
   for (const [table, path] of tables) {
     const { rows } = await pool.query<{ id: string; updated_at: Date }>(
       `select id, updated_at from public.${table} where published order by sort_order asc, id asc`
@@ -566,14 +596,15 @@ export function markdownText(value: string): string {
  * Built per request from the rows, so it's never stale; never the admin,
  * the API, drafts, settings or enquiries.
  */
-export async function llmsTxt(origin: string, brand: Brand = BRAND): Promise<string> {
+export async function llmsTxt(origin: string, brand: Brand = BRAND, legal: LegalSite = legalSite()): Promise<string> {
   const item = (name: string, path: string, description: string | null) =>
     `- [${markdownText(name)}](${origin}${path})${description ? `: ${markdownText(description)}` : ''}`;
   const fixed = [
     item('Home', paths.home, homeDescription(brand)),
     ...(['explore', 'destinations', 'experiences', 'tours', 'plan', 'whenToGo', 'journal', 'about', 'photoCredits'] as const).map(
       (name) => item(PAGE_NAMES[name], paths[name], PAGE_DESCRIPTIONS[name])
-    )
+    ),
+    ...publishedLegalPages(legal).map((name) => item(PAGE_NAMES[name], paths[name], PAGE_DESCRIPTIONS[name]))
   ];
   // Table and column names are constants, never from a request.
   const sections = [
@@ -604,12 +635,18 @@ export function pagesRouter(options: {
   template: string;
   site: SiteConfig;
   bookings?: boolean;
+  legal?: LegalSite;
+  metaPixelId?: string | null;
   /** The server-rendered first screen (`./first-screen.ts`); none, and every page renders in the browser. */
   firstScreen?: FirstScreen;
+  /** The accent font's address (`accentFont`), preloaded with a first screen that uses it. */
+  accentFont?: string | null;
 }): Router {
   const { template, site } = options;
   const features = { bookings: options.bookings === true };
+  const legal = options.legal ?? legalSite();
   const firstScreen = options.firstScreen ?? loadFirstScreen('');
+  const contentFeatures = siteFeatures({ bookings: features.bookings, legal, metaPixelId: options.metaPixelId });
   const router = Router();
 
   router.get('/robots.txt', (req, res) => {
@@ -622,7 +659,7 @@ export function pagesRouter(options: {
       return;
     }
     try {
-      res.set('Cache-Control', 'no-cache').type('application/xml').send(await sitemapXml(originOf(req, site)));
+      res.set('Cache-Control', 'no-cache').type('application/xml').send(await sitemapXml(originOf(req, site), STARTED_ON, legal));
     } catch (error) {
       next(error);
     }
@@ -636,7 +673,7 @@ export function pagesRouter(options: {
     }
     try {
       const { brand } = await loadPageSettings();
-      res.set('Cache-Control', 'no-cache').type('text/markdown').send(await llmsTxt(originOf(req, site), brand));
+      res.set('Cache-Control', 'no-cache').type('text/markdown').send(await llmsTxt(originOf(req, site), brand, legal));
     } catch (error) {
       next(error);
     }
@@ -684,7 +721,7 @@ export function pagesRouter(options: {
     let business: BusinessDetails = NO_BUSINESS_DETAILS;
     try {
       ({ brand, textSize, palette, defaultMode, business } = await loadPageSettings());
-      resolved = await resolvePage(path, new URLSearchParams(search), features, brand);
+      resolved = await resolvePage(path, new URLSearchParams(search), features, brand, legal);
     } catch (error) {
       // The database is down: still send the shell (it shows its own error),
       // with the default head, and a status that says try again.
@@ -711,26 +748,33 @@ export function pagesRouter(options: {
     // it is fetched once: a phone gets the small file here too, not the 1280 px
     // one as well. Only where the header shows the share image (heroIsShareImage).
     if (heroIsShareImage(path) && resolved.status === 200 && resolved.meta.image) {
-      const srcSet = fullSrcSet(resolved.meta.image, await loadPhotoSets(pool));
+      const { image } = resolved.meta;
+      const [sets, phone] = await Promise.all([loadPhotoSets(pool), loadPhoneSrcSets(pool, image)]);
+      const srcSet = fullSrcSet(image, sets);
       const responsive = srcSet ? ` imagesrcset="${escapeHtml(srcSet)}" imagesizes="100vw"` : '';
-      head += `\n<link rel="preload" as="image" href="${escapeHtml(resolved.meta.image)}"${responsive} fetchpriority="high">`;
+      // A photo with phone files: one preload each side of 768 px, as TravelImage's <picture> chooses.
+      const media = phone[image] ? ` media="${NOT_PHONE_MEDIA}"` : '';
+      if (phone[image]) head += `\n<link rel="preload" as="image" media="${PHONE_MEDIA}" imagesrcset="${escapeHtml(phone[image])}" imagesizes="100vw" fetchpriority="high">`;
+      head += `\n<link rel="preload" as="image" href="${escapeHtml(image)}"${media}${responsive} fetchpriority="high">`;
     }
-    let html = injectDefaultMode(injectPalette(injectTextSize(injectHead(template, head), textSize), palette), defaultMode);
     // The first screen in the HTML (home only for now): the same content /api/content sends,
     // drawn by the app's own components. Any failure sends the empty shell, as before.
+    let markup: string | null = null;
     if (resolved.status === 200 && (await firstScreen.covers(path))) {
       try {
         started = performance.now();
-        const payload = await loadContentPayload(features.bookings);
+        const payload = await loadContentPayload(contentFeatures);
         since('content', started);
         started = performance.now();
-        const markup = await firstScreen.render(path, payload);
+        markup = await firstScreen.render(path, payload);
         since('render', started);
-        if (markup) html = injectFirstScreen(html, markup);
       } catch (error) {
         console.error(`[pages] couldn't load the first screen's content: ${describeForLog(error)}`);
       }
     }
+    if (markup) head += accentFontPreload(markup, options.accentFont ?? null);
+    let html = injectDefaultMode(injectPalette(injectTextSize(injectHead(template, head), textSize), palette), defaultMode);
+    if (markup) html = injectFirstScreen(html, markup);
     res.status(resolved.status).set('Cache-Control', 'no-cache').set('Server-Timing', timing.join(', '));
     await sendText(req, res, html, 'html');
   });

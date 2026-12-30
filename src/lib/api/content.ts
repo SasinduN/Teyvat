@@ -8,6 +8,7 @@
 import { documentBrand } from '@/lib/brand';
 import { API_ROUTES, type SiteContentPayload, type SiteFeatures } from '@shared/api';
 import { registerPhotoSets } from '@shared/photo-assets';
+import { registerPhoneFiles } from '@shared/phone-photos';
 import {
   toArticle,
   toAttraction,
@@ -94,7 +95,7 @@ export const EMPTY_CONTENT: SiteContent = {
     brand: documentBrand()
   },
   imageCredits: [],
-  features: { bookings: false }
+  features: { bookings: false, legal: { privacy: false, terms: false }, metaPixelId: null }
 };
 
 export async function fetchSiteContent(): Promise<SiteContent> {
@@ -108,6 +109,7 @@ export async function fetchSiteContent(): Promise<SiteContent> {
  */
 export function toSiteContent(payload: SiteContentPayload): SiteContent {
   registerPhotoSets(payload.photoSets);
+  registerPhoneFiles(payload.phoneSrcSets);
 
   return {
     destinations: payload.destinations.map(toDestination),

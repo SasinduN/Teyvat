@@ -25,7 +25,7 @@ import express from 'express';
 
 import { createApp } from '../src/app';
 import { pool } from '../src/db';
-import { firstScreen, injectFirstScreen, type FirstScreen } from '../src/pages/first-screen';
+import { accentFont, accentFontPreload, firstScreen, injectFirstScreen, type FirstScreen } from '../src/pages/first-screen';
 import { pagesRouter } from '../src/pages/pages';
 import { assertConnectedToTestDatabase, listen, migrateTestDatabase, resetContent, type RunningApp } from './helpers';
 import { HOOK_TIMEOUT } from './timeouts';
@@ -146,6 +146,12 @@ describe('the first screen in the server HTML', { skip: built ? false : 'no buil
     // Inline styles: only a photo's focal point (the backlog's style-src item depends on it).
     for (const [, style] of all(markup, /\sstyle="([^"]*)"/g)) assert.match(style, /^object-position:[^;]+;?$/, `style="${style}"`);
 
+    // The accent font, preloaded as the stylesheet asks for it (same file, crossorigin).
+    const fonts = all(html, /<link rel="preload" as="font" type="font\/woff2" href="(\/assets\/allura-[^"]+)" crossorigin>/g).map((m) => m[1]);
+    assert.equal(fonts.length, 1, 'one preload of the accent font');
+    const css = /<link rel="stylesheet" crossorigin href="([^"]+)"/.exec(html)![1];
+    assert.ok((await (await fetch(open.baseUrl + css)).text()).includes(fonts[0]), "the stylesheet's own file");
+
     // What it cost: the page's own queries, the content, the render.
     assert.match(timing, /^db;dur=[\d.]+, content;dur=[\d.]+, render;dur=[\d.]+$/, timing);
   });
@@ -162,6 +168,32 @@ describe('the first screen in the server HTML', { skip: built ? false : 'no buil
     assert.match(booking, /data-hero-booking/, 'the Book a ride button');
   });
 
+  test('a headline with no accent words: no accent font preload', async () => {
+    await pool.query(`update public.site_settings set hero_headline = $1 where id`, ['Go slowly']);
+    try {
+      const { html } = await get(open, '/');
+      assert.ok(rootOf(html).ssr);
+      assert.doesNotMatch(html, /allura/i);
+    } finally {
+      await pool.query(`update public.site_settings set hero_headline = null where id`);
+    }
+    assert.equal(accentFontPreload('<p>class="te-accent"</p>', '/a.woff2'), '', 'text is not markup');
+    assert.equal(accentFontPreload('<span class="te-accent">x</span>', null), '', 'no build, no preload');
+    assert.equal(accentFont(join(REPO_ROOT, 'no-such-build')), null);
+  });
+
+  test('with a Meta Pixel on: no consent banner in the HTML, the browser asks', async () => {
+    const pixel = await listen(createApp({ media: null, metaPixelId: '1234567890123456' }));
+    try {
+      const { html } = await get(pixel, '/');
+      assert.ok(rootOf(html).ssr);
+      assert.doesNotMatch(html, /consent|Meta’s cookies/i);
+      assert.equal(((await (await fetch(`${pixel.baseUrl}/api/content`)).json()) as { features: { metaPixelId: string } }).features.metaPixelId, '1234567890123456');
+    } finally {
+      await pixel.close();
+    }
+  });
+
   test('every other page type is unchanged: an empty #root, rendered in the browser', async () => {
     const pages: [string, number][] = [
       ['/tours', 200], ['/tours/island-in-7-days', 200], ['/tours/category/cultural', 200], ['/destinations', 200],
@@ -175,6 +207,7 @@ describe('the first screen in the server HTML', { skip: built ? false : 'no buil
       const { ssr, markup } = rootOf(html);
       assert.equal(ssr, false, `${path}: not marked data-ssr`);
       assert.equal(markup, '', `${path}: #root is empty`);
+      assert.doesNotMatch(html, /allura/i, `${path}: no accent font preload`);
       assert.match(timing, /^db;dur=[\d.]+$/, `${path}: only the page's own queries (${timing})`);
     }
     // An old link is still a 301, before any rendering.

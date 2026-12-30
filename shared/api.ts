@@ -23,12 +23,16 @@ import type {
   TourRow
 } from './database.types';
 import type { ImageCreditRow, PublicImageCredit } from './image-credits';
+import type { LegalPageId } from './legal/document';
 import type { PhotoSets } from './photo-assets';
+import type { PhoneSrcSets } from './phone-photos';
 import type { TourStopInput, TourStopPayload } from './tour-stops';
 
 export const API_ROUTES = {
   health: '/api/health',
   content: '/api/content',
+  /** `GET /api/legal/privacy`, `/terms`: a legal page's text (`shared/legal/document.ts`). */
+  legal: '/api/legal',
   newsletter: '/api/newsletter',
   /** `POST {token}`: deletes that subscriber. Always 200, so it can't be used to test addresses. */
   newsletterUnsubscribe: '/api/newsletter/unsubscribe',
@@ -104,12 +108,18 @@ export interface SiteContentPayload {
   imageCredits: PublicImageCredit[];
   /** The photos now in R2, with their widths, so `srcset` knows them. */
   photoSets: PhotoSets;
-  /** What the server has switched on (`BOOKINGS_ENABLED`). */
+  /** The phone files of the photos above, by the photo's URL (`shared/phone-photos.ts`). */
+  phoneSrcSets: PhoneSrcSets;
+  /** What the server has switched on (`BOOKINGS_ENABLED`), and the finished legal pages. */
   features: SiteFeatures;
 }
 
 export interface SiteFeatures {
   bookings: boolean;
+  /** The legal pages that are published (finished): the footer links those. */
+  legal: Record<LegalPageId, boolean>;
+  /** The Meta Pixel's ID (`META_PIXEL_ID`): the consent banner asks, and only then does it load. Null: none of it. */
+  metaPixelId: string | null;
 }
 
 /**

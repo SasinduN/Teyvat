@@ -13,7 +13,9 @@ import '../styles/floating-booking.css';
  * there. While it's on the page the page's h1 is in the way too (`HEADLINE`), so rising never
  * puts them on the headline: where they don't fit between the two, they go above the h1.
  */
-const AVOID = '.te-hero-controls, .leaflet-control, #explore-map [data-keep-clear], [data-float-avoid], [data-scroll-top], [data-footer-last-row]';
+const AVOID = '.te-hero-controls, .leaflet-control, #explore-map [data-keep-clear], [data-float-avoid], [data-scroll-top], [data-footer-last-row], [data-consent-banner]';
+/** Where there's no room to clear everything, this still is: a button on top of it would hide "Decline". */
+const CONSENT = '[data-consent-banner]';
 const HEADLINE = 'main h1';
 const MODAL = '[role="dialog"][aria-modal="true"]';
 
@@ -140,13 +142,18 @@ export function FloatingActions({ whatsappHref, bookingAllowed = true, hidden = 
       if (boxes.length === 0) return;
       const avoid = [...document.querySelectorAll(AVOID)];
       if (avoid.some((element) => element.matches('[data-float-avoid]'))) avoid.push(...document.querySelectorAll(HEADLINE));
-      const obstacles = avoid
+      const boxesOf = (elements: Element[]) => elements
         .filter(usable)
         .map((element) => element.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.height > 0);
+      let obstacles = boxesOf(avoid);
       const ceiling = (document.querySelector('.te-nav')?.getBoundingClientRect().bottom ?? 0) + MARGIN;
       const most = Math.min(...boxes.map((box) => box.top)) - ceiling;
 
+      if (liftClearOf(boxes, obstacles, 0, most) === null) {
+        const consent = boxesOf(avoid.filter((element) => element.matches(CONSENT)));
+        if (consent.length > 0) obstacles = consent;
+      }
       const next = nextLift(boxes, obstacles, lifted.current, most);
       if (next !== lifted.current) {
         lifted.current = next;

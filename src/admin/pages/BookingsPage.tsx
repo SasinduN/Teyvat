@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarCheck, PowerOff } from 'lucide-react';
+import { CalendarCheck, PowerOff, Trash2 } from 'lucide-react';
 
 import {
   BOOKING_API,
@@ -11,7 +11,9 @@ import {
   type BookingStatus,
   type BookingVehicle
 } from '@shared/booking';
+import { campaignLabel } from '@shared/campaign';
 import { useFeatures, useSiteContent } from '@/hooks/useSiteContent';
+import { deleteJson } from '@/lib/api/http';
 import { bookingRequest } from '@/lib/booking-client';
 import { ImagePicker } from '@/admin/components/ImagePicker';
 import { VehicleIcon, VehicleSketchFilter } from '@/components/booking/VehicleIcon';
@@ -95,6 +97,8 @@ const Bookings: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  /** The booking whose Delete was pressed once, waiting for the second press. */
+  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -128,6 +132,21 @@ const Bookings: React.FC = () => {
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not change the status.');
+      setBusy(false);
+    }
+  }
+
+  async function remove(b: BookingRecord) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await deleteJson<null>(`${BOOKING_API.admin}/${b.id}`);
+      setConfirmId(null);
+      setNotice(`Booking ${b.reference} deleted.`);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not delete the booking.');
       setBusy(false);
     }
   }
@@ -225,10 +244,16 @@ const Bookings: React.FC = () => {
                     <dd>{[...b.tourStops, ...b.details.stops].map((s) => `${s.label} ${s.address}`.trim()).join(' → ') || 'Direct'}</dd>
                     <dt className="text-[var(--text-secondary)]">Notes</dt>
                     <dd>{b.details.notes || 'None'}</dd>
+                    {b.campaign && campaignLabel(b.campaign) && (
+                      <>
+                        <dt className="text-[var(--text-secondary)]">Came from</dt>
+                        <dd className="break-words" data-campaign>{campaignLabel(b.campaign)}</dd>
+                      </>
+                    )}
                     <dt className="text-[var(--text-secondary)]">History</dt>
                     <dd>{b.history.map((h) => `${h.status} (${h.action}, ${when(h.at)})`).join('; ')}</dd>
                     <dt className="text-[var(--text-secondary)]">Emails</dt>
-                    <dd>{b.notifications.length ? b.notifications.map((n) => `${n.event.split(':')[1]}: ${n.status}`).join(', ') : 'None queued'}</dd>
+                    <dd>{b.notifications.length ? b.notifications.map((n) => `${n.event.split(':')[1]} to ${n.audience === 'traveller' ? 'the traveller' : 'us'}: ${n.status}`).join(', ') : 'None queued'}</dd>
                   </dl>
                 </details>
                 <div className="flex flex-wrap gap-2">
@@ -237,7 +262,26 @@ const Bookings: React.FC = () => {
                       {ACTION_LABEL[s]}
                     </Button>
                   ))}
+                  {confirmId === b.id ? (
+                    <>
+                      <Button variant="danger" disabled={busy} onClick={() => void remove(b)}>
+                        Delete permanently
+                      </Button>
+                      <Button variant="ghost" disabled={busy} onClick={() => setConfirmId(null)}>
+                        Keep it
+                      </Button>
+                    </>
+                  ) : (
+                    <Button variant="ghost" icon={Trash2} disabled={busy} aria-label={`Delete booking ${b.reference}`} onClick={() => setConfirmId(b.id)}>
+                      Delete booking
+                    </Button>
+                  )}
                 </div>
+                {confirmId === b.id && (
+                  <p role="alert" className="text-sm text-[var(--text-primary)]">
+                    This deletes the request, its history and any email still waiting to be sent. It can't be undone, and the traveller isn't told.
+                  </p>
+                )}
               </li>
             ))}
           </ul>

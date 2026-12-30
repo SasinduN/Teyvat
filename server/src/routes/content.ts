@@ -11,7 +11,8 @@ import type { QueryResultRow } from 'pg';
 import {
   PUBLIC_SITE_SETTINGS_COLUMNS,
   type PublicSiteSettings,
-  type SiteContentPayload
+  type SiteContentPayload,
+  type SiteFeatures
 } from '../../../shared/api';
 import type {
   ArticleRow,
@@ -29,10 +30,12 @@ import type {
 import { pool } from '../db';
 import { publicImageCredits } from '../media/credits';
 import { asyncRoute } from '../http';
+import type { LegalSite } from '../legal';
 import { sendText } from '../compress';
 import { publicStopsByTour } from '../tour-stops';
 import { publicCategoryIdsByTour } from '../tour-categories';
 import { photoResolver } from '../../../shared/public-photos';
+import { loadPhoneSrcSets } from '../media/phone-files';
 import { loadPhotoSets } from '../media/photo-sets';
 import photographs from '../../../shared/travel-photos.json';
 
@@ -111,12 +114,22 @@ function withoutRating<T extends { rating: number }>({ rating: _rating, ...row }
   return row;
 }
 
+/** What's on, as the page and the server's first screen both see it. */
+export function siteFeatures(on: { bookings: boolean; legal: LegalSite; metaPixelId?: string | null }): SiteFeatures {
+  const { state } = on.legal;
+  return {
+    bookings: on.bookings,
+    legal: { privacy: state.privacy === 'published', terms: state.terms === 'published' },
+    metaPixelId: on.metaPixelId ?? null
+  };
+}
+
 /**
  * The whole public payload: what `GET /api/content` sends, and what the page server
  * renders the first screen from (`server/src/pages/first-screen.ts`), so both draw the
- * same thing. `bookings` is `BOOKINGS_ENABLED` (`app.locals.bookings`).
+ * same thing.
  */
-export async function loadContentPayload(bookings: boolean): Promise<SiteContentPayload> {
+export async function loadContentPayload(features: SiteFeatures): Promise<SiteContentPayload> {
   // One round trip per table, all in flight together. Ten small reads in
   // parallel beat one join that would have to be unpicked client-side.
   const [
@@ -152,7 +165,7 @@ export async function loadContentPayload(bookings: boolean): Promise<SiteContent
     selectPublished<TourCategoryRow>('tour_categories'),
     publicCategoryIdsByTour(pool)
   ]);
-  const photoSets = await loadPhotoSets(pool);
+  const [photoSets, phoneSrcSets] = await Promise.all([loadPhotoSets(pool), loadPhoneSrcSets(pool)]);
   const { resolvedPhoto, publicPhoto, publicGallery, photoStoryLocation, photoStoryCopy } = photoResolver(photoSets);
 
   const payload: SiteContentPayload = {
@@ -175,7 +188,8 @@ export async function loadContentPayload(bookings: boolean): Promise<SiteContent
     siteSettings,
     imageCredits,
     photoSets,
-    features: { bookings }
+    phoneSrcSets: {},
+    features
   };
 
   // Pin existing destination covers to their verified places; restore other
@@ -204,6 +218,7 @@ export async function loadContentPayload(bookings: boolean): Promise<SiteContent
   for (const row of payload.destinations) for (const image of row.gallery) used.add(image);
   for (const row of payload.attractions) if (row.image) used.add(row.image);
   for (const row of payload.tourCategories) if (row.image) used.add(row.image);
+  payload.phoneSrcSets = Object.fromEntries(Object.entries(phoneSrcSets).filter(([url]) => used.has(url)));
   payload.imageCredits = payload.imageCredits
     .map(credit => ({ ...credit, url: resolvedPhoto(credit.url) }))
     .filter(credit => used.has(credit.url));
@@ -224,7 +239,8 @@ export const contentRouter = Router();
 contentRouter.get(
   '/content',
   asyncRoute(async (req, res) => {
-    const payload = await loadContentPayload(req.app.locals.bookings === true);
+    const { bookings, legal, metaPixelId } = req.app.locals;
+    const payload = await loadContentPayload(siteFeatures({ bookings: bookings === true, legal: legal as LegalSite, metaPixelId }));
     // An admin save must show on the next page load. `no-cache` lets the
     // browser keep a copy but makes it revalidate every time (the ETag Express
     // adds turns an unchanged payload into a 304). Nothing else caches this:

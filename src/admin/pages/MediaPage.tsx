@@ -8,7 +8,7 @@ import type { MediaItem, MediaUsage } from '@shared/api';
 import { COLLECTIONS } from '@/admin/collections';
 import { ImagePreview, useMediaLibrary } from '@/admin/components/ImagePicker';
 import { describeError } from '@/lib/errors';
-import { deleteMedia, prepareAndUpload, ACCEPT_ATTRIBUTE } from '@/lib/media';
+import { deleteMedia, prepareAndUpload, ACCEPT_ATTRIBUTE, PHONE_FILES_FAILED } from '@/lib/media';
 import { queryKeys } from '@/lib/queryClient';
 import { Badge, Button, Card, EmptyState, ErrorNote, PageHeader, Spinner } from '@/admin/components/ui';
 import { cn } from '@/utils/cn';
@@ -51,7 +51,8 @@ export const MediaPage: React.FC = () => {
       for (const [i, file] of files.entries()) {
         const prefix = files.length > 1 ? `${i + 1} of ${files.length}: ` : '';
         setProgress(`${prefix}preparing…`);
-        await prepareAndUpload(file, 'library', (f) => setProgress(`${prefix}${Math.round(f * 100)}%`));
+        const item = await prepareAndUpload(file, 'library', (f) => setProgress(`${prefix}${Math.round(f * 100)}%`));
+        if (!item.phoneFiles) setUploadError(PHONE_FILES_FAILED);
       }
       toast.success(files.length > 1 ? `${files.length} images uploaded` : 'Image uploaded');
     } catch (e) {

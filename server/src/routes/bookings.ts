@@ -38,6 +38,7 @@ import {
   type BookingStatus,
   type BookingVehicle
 } from '../../../shared/booking';
+import { CAMPAIGN_FIELDS, cleanCampaign } from '../../../shared/campaign';
 import { rideSchema, rideRequestDataSchema } from '../../../shared/ride';
 import type { BookingRow } from '../../../shared/database.types';
 import { z } from '../../../shared/zod';
@@ -45,7 +46,7 @@ import { IMAGE_HOST_REFUSED, isAllowedImageUrl } from '../../../shared/image-hos
 import { readCookie, SESSION_COOKIE } from '../auth/cookies';
 import { findSession } from '../auth/sessions';
 import { requireAdmin, sessionOf } from '../auth/middleware';
-import { dispatchBookingNotifications } from '../bookings/notifications';
+import { dispatchBookingNotifications, queueBookingEmails } from '../bookings/notifications';
 import { pool } from '../db';
 import { notifyConfig } from '../env';
 import { ApiError, asyncRoute, clientIp, sendError } from '../http';
@@ -186,7 +187,12 @@ async function record(client: PoolClient, id: string, guestHash?: string, lock =
   if (!b) throw new ApiError('not_found', 'Booking not found.');
   const vehicle = await client.query<BookingVehicle>(`${VEHICLE_SQL} where id = $1 for share`, [b.vehicle_id]);
   const history = await client.query('select status, action, created_at as at from public.booking_history where booking_id = $1 order by id', [id]);
-  const notifications = await client.query('select status, event from public.booking_notifications where booking_id = $1 order by created_at', [id]);
+  // A guest sees their own emails, not the business's.
+  const notifications = await client.query(
+    `select status, event, audience from public.booking_notifications
+      where booking_id = $1 ${guestHash ? "and audience = 'traveller'" : ''} order by created_at, audience desc`,
+    [id]
+  );
   const stops = b.tour_id ? (await client.query<BookingLocation>(TOUR_STOPS_SQL, [b.tour_id])).rows : [];
   return {
     id: b.id,
@@ -201,19 +207,18 @@ async function record(client: PoolClient, id: string, guestHash?: string, lock =
     updatedAt: b.updated_at,
     version: b.version,
     history: history.rows,
-    notifications: notifications.rows
+    notifications: notifications.rows,
+    ...(guestHash ? {} : { campaign: cleanCampaign(b) })
   };
 }
 
-/** The history line, and an email to send when notifications are on (not for edits). */
+/**
+ * The history line and, when notifications are on, the emails (not for edits): one for the
+ * traveller, if the request has an email address, and one for the business, never shared.
+ */
 async function event(client: PoolClient, id: string, status: BookingStatus, action: string, actor: string, version: number): Promise<void> {
   await client.query('insert into public.booking_history (booking_id, status, action, actor) values ($1, $2, $3, $4)', [id, status, action, actor]);
-  if (notifyConfig && action !== 'edited') {
-    await client.query(
-      'insert into public.booking_notifications (id, booking_id, event) values ($1, $2, $3) on conflict do nothing',
-      [randomUUID(), id, `${version}:${status}`]
-    );
-  }
+  if (notifyConfig && action !== 'edited') await queueBookingEmails(client, id, `${version}:${status}`);
 }
 
 const instants = (d: BookingInput) => [
@@ -273,6 +278,7 @@ bookingsRouter.post(
     const guestHash = guest(req);
     const key = parse(uuid, req.get('Idempotency-Key'));
     let input: BookingDetails;
+    let campaign = cleanCampaign(null);
     if (req.path === '/bookings/rides') {
       const body = parse(rideRequestDataSchema, req.body);
       const token = readCookie(req, SESSION_COOKIE);
@@ -285,7 +291,12 @@ bookingsRouter.post(
         contactEmail: account?.user.email ?? '', contactPhone: account ? '' : body.callbackPhone!,
         ...(account ? { customerUserId: account.user.id } : {}), notes: '', termsAccepted: true
       };
-    } else input = parse(bookingDataSchema, req.body);
+    } else {
+      // Beside the request, not part of it: a retry with other labels is still the same request.
+      const { campaign: labels, ...details } = Object(req.body) as Record<string, unknown>;
+      campaign = cleanCampaign(labels);
+      input = parse(bookingDataSchema, details);
+    }
     const requestHash = sha256(JSON.stringify(input));
     const client = await pool.connect();
     let open = false;
@@ -322,10 +333,10 @@ bookingsRouter.post(
       const [departure, back] = instants(details);
       await client.query(
         `insert into public.bookings (id, reference, guest_hash, guest_expires_at, idempotency_key, request_hash,
-           tour_id, destination_id, vehicle_id, passengers, departure_at, return_at, details)
-         values ($1, $2, $3, now() + interval '30 days', $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+           tour_id, destination_id, vehicle_id, passengers, departure_at, return_at, details, ${CAMPAIGN_FIELDS.join(', ')})
+         values ($1, $2, $3, now() + interval '30 days', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
         [id, reference, guestHash, key, requestHash, details.tourId, details.destinationId || null, details.vehicleId,
-          details.passengers, departure, back, JSON.stringify(details)]
+          details.passengers, departure, back, JSON.stringify(details), ...CAMPAIGN_FIELDS.map((f) => campaign[f])]
       );
       await event(client, id, 'pending', 'created', details.customerUserId ?? 'guest', 1);
       const created = await record(client, id, guestHash);
@@ -507,6 +518,16 @@ bookingsRouter.patch(
   asyncRoute(async (req, res) => {
     res.json(await transition(req, true));
     void dispatchBookingNotifications();
+  })
+);
+
+/** Permanent: its history and any email still waiting go with it (`on delete cascade`). No copy is kept. */
+bookingsRouter.delete(
+  '/admin/bookings/:id',
+  asyncRoute(async (req, res) => {
+    const { rowCount } = await pool.query('delete from public.bookings where id = $1', [parse(uuid, req.params.id)]);
+    if (!rowCount) throw new ApiError('not_found', 'That booking no longer exists.');
+    res.status(204).end();
   })
 );
 

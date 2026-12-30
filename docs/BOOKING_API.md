@@ -29,7 +29,7 @@ from the guest, or any property the schema doesn't name.
 | --- | --- | --- |
 | `POST /api/bookings/session` | anyone, same origin | Sets the guest cookie (or keeps it). No record. 20 per IP per 15 min. |
 | `GET /api/bookings/catalog` | anyone | Published destinations and tours (each tour's stops resolved), the vehicle categories, whether emails are on. |
-| `POST /api/bookings` | guest, same origin | A full `BookingInput` and an `Idempotency-Key` (UUID) header. 201 with the new request; the same key and body again: 200 with the same request; the same key with another body: 409. 5 per IP per 15 min, refused ones included. |
+| `POST /api/bookings` | guest, same origin | A full `BookingInput` and an `Idempotency-Key` (UUID) header, plus an optional `campaign` (the `utm_*` labels; not part of the retry check). 201 with the new request; the same key and body again: 200 with the same request; the same key with another body: 409. 5 per IP per 15 min, refused ones included. |
 | `GET /api/bookings` | guest | Their own requests (not expired), newest 100. |
 | `GET /api/bookings/:id` | guest | One of their own; another guest's is a 404. |
 | `PATCH /api/bookings/:id` | guest, same origin | `{ version, details }`: a pending request, at the version read. All the checks again. |
@@ -37,6 +37,7 @@ from the guest, or any property the schema doesn't name.
 | `GET /api/admin/bookings?status=&offset=` | staff | 50 a page, filtered by status, with `nextOffset`. |
 | `GET /api/admin/bookings/:id` | staff | One request, with its history. |
 | `PATCH /api/admin/bookings/:id` | staff, same origin | `{ version, status }` along the lifecycle. Confirming needs a future departure and a category with room; completing needs the trip to be over. |
+| `DELETE /api/admin/bookings/:id` | staff, same origin | Permanent, any status: the request, its history and its waiting emails. 204. |
 | `GET /api/admin/booking-vehicles` | staff | The categories. |
 | `PUT /api/admin/booking-vehicles/:id` | staff, same origin | A category; taking requests needs a real passenger capacity. |
 

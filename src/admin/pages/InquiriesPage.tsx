@@ -7,6 +7,7 @@ import {
   Download,
   Inbox,
   Mail,
+  Megaphone,
   Phone,
   Search,
   ShieldCheck,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 
 import { deleteInquiry, exportUrl, listInquiries, updateInquiry } from '@/lib/api/inquiries';
+import { campaignLabel } from '@shared/campaign';
 import { INQUIRY_STATUSES, type InquiryRow, type InquiryStatus } from '@shared/database.types';
 import { queryKeys } from '@/lib/queryClient';
 import { describeError } from '@/lib/errors';
@@ -144,7 +146,7 @@ export const InquiriesPage: React.FC = () => {
     <div>
       <PageHeader
         title="Traveller Enquiries"
-        description="Every submission from the “Plan Your Sri Lanka Journey” form on the public site. Closed enquiries are deleted automatically 12 months after closing; spam after 30 days."
+        description="Every submission from the “Plan Your Sri Lanka Journey” form on the public site. Closed enquiries are deleted automatically 12 months after closing; open ones 12 months after their last change or the travel dates, whichever is later; spam after 30 days."
         actions={
           <a href={exportUrl(filters)} download>
             <Button type="button" variant="secondary" icon={Download}>
@@ -267,6 +269,11 @@ export const InquiriesPage: React.FC = () => {
                       <Detail icon={CalendarDays} label="Travel window">
                         {row.dates}
                       </Detail>
+                      {campaignLabel(row) && (
+                        <Detail icon={Megaphone} label="Came from">
+                          <span className="break-words" data-campaign>{campaignLabel(row)}</span>
+                        </Detail>
+                      )}
                     </div>
 
                     {row.message && (

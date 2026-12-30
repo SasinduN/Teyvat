@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { BOOKING_API, bagsLabel, checkCapacity, checkLoad, checkRiders, groupBags, maxPassengers, offeredGoodsVehicle, offeredVehicle, smallestFit, sriLankaToday, vehicleRange, type BookingCatalog, type BookingVehicle } from '@shared/booking';
 import { goodsSchema, initialRide, RETURN_LOAD_LABELS, rideSchema, withTripType, type GoodsInput, type RideInput } from '@shared/ride';
 import { paths } from '@shared/site-paths';
+import { announceAdEvent } from '@/lib/ad-events';
 import { usePageTitle } from '@/context/PublicSiteContext';
 import { useFeatures, useSiteSettings } from '@/hooks/useSiteContent';
 import { bookingRequest } from '@/lib/booking-client';
@@ -133,6 +134,7 @@ function RideBookingForm() {
       const href = goodsMode ? goodsWhatsAppUrl(whatsappNumber, goodsRequest(form, goods), vehicle) : rideWhatsAppUrl(whatsappNumber, form, vehicle);
       setWhatsAppDraft(href);
       window.open(href, '_blank', 'noopener,noreferrer');
+      announceAdEvent('Contact');
     } catch (e) { setError(message(e)); }
   }
   const available = listed.length > 0;

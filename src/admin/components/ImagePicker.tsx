@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ImageOff, Images, Link2, Plus, Trash2, Upload, X } 
 
 import type { MediaItem } from '@shared/api';
 import { describeError } from '@/lib/errors';
-import { ACCEPT_ATTRIBUTE, listMedia, prepareAndUpload } from '@/lib/media';
+import { ACCEPT_ATTRIBUTE, listMedia, PHONE_FILES_FAILED, prepareAndUpload } from '@/lib/media';
 import { queryKeys } from '@/lib/queryClient';
 import { Button, ErrorNote, Input, Select } from '@/admin/components/ui';
 import { cn } from '@/utils/cn';
@@ -80,6 +80,7 @@ const UploadButton: React.FC<{
           setProgress({ file: i + 1, files: files.length, fraction })
         );
         onUploaded(item);
+        if (!item.phoneFiles) setError(PHONE_FILES_FAILED);
       }
     } catch (e) {
       setError(describeError(e));

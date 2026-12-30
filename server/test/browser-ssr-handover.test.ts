@@ -13,7 +13,11 @@ import './test-db';
  *   - **CLS 0, and the LCP is the server's:** with the CPU 4× slower and nothing held, no layout
  *     shift at all, and every largest-contentful-paint entry comes before React's first render
  *     (an identical element drawn again is never a new, larger one);
- *   - the hero photo is fetched once, one h1 before and after, and no console error or warning.
+ *     The same on slow 4G, and with the consent banner (#83) up, at 375 and 1280 px. Each case
+ *     runs three times (`HANDOVER_RUNS=<n>` for more), and every run must pass;
+ *   - **that check can fail:** with the accent font arriving after the first paint instead of
+ *     being preloaded before it, the late LCP is there (`docs/plans/hydrate-home.md`);
+ *   - the hero photo and the accent font are fetched once, one h1 before and after, and no console error or warning.
  *
  * The photos are answered locally (an SVG), so nothing waits on the network.
  * Needs `npm run build` and Chrome; skipped with a message otherwise.
@@ -38,6 +42,10 @@ const skip = !executable ? 'no Chrome found; set CHROME_PATH to run these' : !bu
 
 /** The app's entry script, as the built shell names it. */
 const ENTRY = built ? /<script type="module" crossorigin src="([^"]+)"/.exec(readFileSync(join(REPO_ROOT, 'dist', 'index.html'), 'utf8'))?.[1] : undefined;
+
+const RUNS = Number(process.env.HANDOVER_RUNS) || 3;
+/** Lighthouse's slow 4G, as DevTools throttles it. */
+const SLOW_4G = { offline: false, latency: 562.5, downloadThroughput: (1474.56 * 1024) / 8, uploadThroughput: (675 * 1024) / 8 };
 
 /** Every photo, answered at once with a plain picture. */
 const PHOTO = Buffer.from(
@@ -66,6 +74,8 @@ const OBSERVERS = `
 
 describe("React takes over home's server-rendered first screen, in Chrome", { skip, timeout: 5 * 60_000 }, () => {
   let app: RunningApp;
+  /** The same site with a Meta Pixel: the consent banner is up. Nothing goes to Meta without "Accept". */
+  let withBanner: RunningApp;
   let chrome: Chrome;
 
   async function waitFor(page: Page, expression: string, what: string, ms = 20_000): Promise<void> {
@@ -83,14 +93,20 @@ describe("React takes over home's server-rendered first screen, in Chrome", { sk
     problems: string[];
     /** Every photo request the page made. */
     photos: string[];
+    /** Every request for the accent font. */
+    fonts: string[];
+    /** Lets the held accent font through. */
+    releaseFont: () => Promise<void>;
     /** Lets the held app script through (a no-op when nothing is held). */
     release: () => Promise<void>;
   }
 
-  async function open(options: { width: number; hold: boolean; cpu?: number; dark?: boolean }): Promise<Opened> {
+  async function open(options: { width: number; hold: boolean; cpu?: number; dark?: boolean; slow4g?: boolean; banner?: boolean; holdFont?: boolean }): Promise<Opened> {
     const page = await chrome.newPage();
     const problems: string[] = [];
     const photos: string[] = [];
+    const fonts: string[] = [];
+    let heldFont: string | null = null;
     let held: string | null = null;
     let release = async () => undefined as void;
 
@@ -100,6 +116,7 @@ describe("React takes over home's server-rendered first screen, in Chrome", { sk
     await page.send('Network.enable');
     await page.send('Emulation.setDeviceMetricsOverride', { width: options.width, height: options.width < 700 ? 812 : 800, deviceScaleFactor: 1, mobile: options.width < 700 });
     if (options.cpu) await page.send('Emulation.setCPUThrottlingRate', { rate: options.cpu });
+    if (options.slow4g) await page.send('Network.emulateNetworkConditions', SLOW_4G);
     if (options.dark) await saveTheme(page, 'dark');
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: OBSERVERS });
 
@@ -115,9 +132,10 @@ describe("React takes over home's server-rendered first screen, in Chrome", { sk
     page.on('Network.requestWillBeSent', (event) => {
       const { type, request } = event as { type?: string; request: { url: string } };
       if (type === 'Image' && request.url.startsWith('https://images.unsplash.com/')) photos.push(request.url);
+      if (/\/allura-[^/]*\.woff2$/.test(request.url)) fonts.push(request.url);
     });
 
-    const patterns = [{ urlPattern: 'https://images.unsplash.com/*' }, ...(options.hold ? [{ urlPattern: `*${ENTRY}` }] : [])];
+    const patterns = [{ urlPattern: 'https://images.unsplash.com/*' }, ...(options.hold ? [{ urlPattern: `*${ENTRY}` }] : []), ...(options.holdFont ? [{ urlPattern: '*/allura-*.woff2' }] : [])];
     await page.send('Fetch.enable', { patterns });
     page.on('Fetch.requestPaused', (event) => {
       const { requestId, request } = event as { requestId: string; request: { url: string } };
@@ -125,6 +143,8 @@ describe("React takes over home's server-rendered first screen, in Chrome", { sk
         void page
           .send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'image/svg+xml' }], body: PHOTO })
           .catch(() => undefined);
+      } else if (request.url.endsWith('.woff2')) {
+        heldFont = requestId;
       } else {
         held = requestId;
       }
@@ -135,8 +155,12 @@ describe("React takes over home's server-rendered first screen, in Chrome", { sk
       };
     }
 
-    await page.send('Page.navigate', { url: `${app.baseUrl}/` });
-    return { page, problems, photos, release };
+    const releaseFont = async () => {
+      if (heldFont) await page.send('Fetch.continueRequest', { requestId: heldFont });
+    };
+
+    await page.send('Page.navigate', { url: `${(options.banner ? withBanner : app).baseUrl}/` });
+    return { page, problems, photos, fonts, release, releaseFont };
   }
   const close = (page: Page) => page.send('Page.close').catch(() => undefined);
 
@@ -191,6 +215,7 @@ describe("React takes over home's server-rendered first screen, in Chrome", { sk
     migrateTestDatabase();
     await assertConnectedToTestDatabase();
     app = await listen(createApp({ media: null, bookings: false }));
+    withBanner = await listen(createApp({ media: null, bookings: false, metaPixelId: '1234567890123456' }));
     chrome = await launchChrome(executable!);
   }, HOOK_TIMEOUT);
 
@@ -203,6 +228,7 @@ describe("React takes over home's server-rendered first screen, in Chrome", { sk
     await pool.query(`update public.site_settings set palette = 'sunset', text_size = 100 where id`).catch(() => undefined);
     await chrome?.close();
     await app?.close();
+    await withBanner?.close();
     await pool.end();
   }, HOOK_TIMEOUT);
 
@@ -220,7 +246,7 @@ describe("React takes over home's server-rendered first screen, in Chrome", { sk
   for (const c of cases) {
     test(`no flash: the server's first screen and React's first render are the same pixels (${c.name})`, async () => {
       await c.setup?.();
-      const { page, problems, photos, release } = await open({ width: c.width, hold: true, dark: c.dark });
+      const { page, problems, photos, fonts, release } = await open({ width: c.width, hold: true, dark: c.dark });
       try {
         // The app is held back: what's on screen is the server's markup alone.
         await waitFor(page, `document.querySelector('#root[data-ssr] #hero h1')`, 'the server-rendered hero');
@@ -265,6 +291,7 @@ describe("React takes over home's server-rendered first screen, in Chrome", { sk
 
         const hero = await page.evaluate<string>(`document.querySelector('#hero .te-hero-slide[data-active="true"] img').currentSrc`);
         assert.equal(photos.filter((url) => url === hero).length, 1, `the hero photo is fetched once (${photos.join(', ')})`);
+        assert.equal(fonts.length, 1, `the accent font is fetched once (${fonts.join(', ')})`);
         assert.deepEqual(problems, [], 'no console errors or warnings');
       } finally {
         await close(page);
@@ -272,17 +299,47 @@ describe("React takes over home's server-rendered first screen, in Chrome", { sk
     });
   }
 
-  test('CPU 4× slower, nothing held: CLS 0, and the LCP is painted before React takes over', async () => {
-    const { page, problems } = await open({ width: 375, hold: false, cpu: 4 });
+  interface Recorded { shifts: { value: number; at: number }[]; lcp: { at: number; size: number; tag: string | null }[]; commit: number }
+  const recorded = (page: Page) => page.evaluate<Recorded>('window.__ssr');
+
+  const loads: { name: string; width: number; slow4g?: boolean; banner?: boolean }[] = [
+    { name: 'CPU 4× slower, nothing held', width: 375 },
+    { name: 'CPU 4× slower on slow 4G', width: 375, slow4g: true },
+    { name: 'CPU 4× slower, with the consent banner', width: 375, banner: true },
+    { name: 'CPU 4× slower, with the consent banner, desktop', width: 1280, banner: true }
+  ];
+  for (const load of loads) {
+    for (let run = 1; run <= RUNS; run++) {
+      test(`${load.name}: CLS 0, and the LCP is painted before React takes over (run ${run} of ${RUNS})`, async () => {
+        const { page, problems, fonts } = await open({ ...load, hold: false, cpu: 4 });
+        try {
+          await waitFor(page, `document.body.dataset.route === '/' && window.__ssr.commit !== null`, "React's first render", 40_000);
+          if (load.banner) await waitFor(page, `document.querySelector('[data-consent-banner]')`, 'the consent banner');
+          await settled(page);
+          await sleep(1500);
+          const { shifts, lcp, commit } = await recorded(page);
+          assert.deepEqual(shifts, [], 'no layout shift at all');
+          assert.ok(lcp.length > 0, 'an LCP entry');
+          for (const entry of lcp) assert.ok(entry.at < commit, `LCP ${entry.tag} at ${Math.round(entry.at)} ms, before React's first render at ${Math.round(commit)} ms`);
+          assert.equal(fonts.length, 1, `the accent font is fetched once (${fonts.join(', ')})`);
+          assert.deepEqual(problems, [], 'no console errors or warnings');
+        } finally {
+          await close(page);
+        }
+      });
+    }
+  }
+
+  test('the check above can fail: an accent font that arrives after the first paint brings the late LCP back', async () => {
+    const { page, release, releaseFont } = await open({ width: 375, hold: true, holdFont: true });
     try {
-      await waitFor(page, `document.body.dataset.route === '/' && window.__ssr.commit !== null`, "React's first render", 40_000);
+      await waitFor(page, `window.__ssr.lcp.some((e) => e.tag === 'H1')`, "the server's headline, painted without its accent font");
+      await releaseFont();
+      await waitFor(page, `[...document.fonts].some((f) => f.family.includes('Allura') && !f.family.includes('Fallback') && f.status === 'loaded')`, 'the accent font');
       await settled(page);
-      await sleep(1500);
-      const { shifts, lcp, commit } = await page.evaluate<{ shifts: { value: number; at: number }[]; lcp: { at: number; size: number; tag: string | null }[]; commit: number }>('window.__ssr');
-      assert.deepEqual(shifts, [], 'no layout shift at all');
-      assert.ok(lcp.length > 0, 'an LCP entry');
-      for (const entry of lcp) assert.ok(entry.at < commit, `LCP ${entry.tag} at ${Math.round(entry.at)} ms, before React's first render at ${Math.round(commit)} ms`);
-      assert.deepEqual(problems, [], 'no console errors or warnings');
+      await release();
+      await waitFor(page, `window.__ssr.commit !== null`, "React's first render");
+      await waitFor(page, `window.__ssr.lcp.some((e) => e.at > window.__ssr.commit)`, 'the late LCP');
     } finally {
       await close(page);
     }

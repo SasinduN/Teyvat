@@ -359,13 +359,13 @@ describe('CSV export', () => {
 /* --------------------------------------------------------------- retention */
 
 describe('retention', () => {
-  test('closed after 12 months and spam after 30 days are deleted; open enquiries never', async () => {
+  test('closed after 12 months, open after 12 months without a change, spam after 30 days', async () => {
     await pool.query(`
       insert into public.inquiries (name, email, travelers, dates, status, closed_at, spam, created_at) values
         ('closed-13m',  'a@example.test', '1', 'x', 'closed',    now() - interval '13 months', false, now() - interval '14 months'),
         ('closed-11m',  'b@example.test', '1', 'x', 'closed',    now() - interval '11 months', false, now() - interval '14 months'),
-        ('new-2y',      'c@example.test', '1', 'x', 'new',       null,                         false, now() - interval '2 years'),
-        ('contacted-2y','d@example.test', '1', 'x', 'contacted', null,                         false, now() - interval '2 years'),
+        ('new-fresh',   'c@example.test', '1', 'x', 'new',       null,                         false, now()),
+        ('contacted-old-but-touched','d@example.test', '1', 'x', 'contacted', null,             false, now() - interval '2 years'),
         ('spam-31d',    'e@example.test', '1', 'x', 'new',       null,                         true,  now() - interval '31 days'),
         ('spam-29d',    'f@example.test', '1', 'x', 'new',       null,                         true,  now() - interval '29 days')
     `);
@@ -380,8 +380,61 @@ describe('retention', () => {
 
     assert.deepEqual(
       (await stored()).map((r) => r.name).sort(),
-      ['closed-11m', 'contacted-2y', 'new-2y', 'spam-29d']
+      ['closed-11m', 'contacted-old-but-touched', 'new-fresh', 'spam-29d']
     );
+  });
+
+  test('open enquiries: 12 months after the last change and after the trip, on both sides of the limit', async () => {
+    // Ages are given from the limit itself, so a leap year or a long month can't move a case across it.
+    const year = new Date().getUTCFullYear();
+    const over = "now() - interval '12 months' - interval '1 day'";
+    const under = "now() - interval '12 months' + interval '1 day'";
+    const old = "now() - interval '30 months'";
+    type Case = [name: string, dates: string, message: string, created: string, updated: string, gone: boolean];
+    const cases: Case[] = [
+      ['flexible, over', 'Flexible Dates', '', over, over, true],
+      ['flexible, under', 'Flexible Dates', '', under, under, false],
+      ['old, but changed since', 'Flexible Dates', '', old, under, false],
+      ['next 3 months, over', 'Next 3 Months', '', `${over} - interval '3 months' - interval '3 days'`, `${over} - interval '3 months'`, true],
+      ['next 3 months, under', 'Next 3 Months', '', `${under} - interval '3 months' + interval '3 days'`, over, false],
+      ['4-6 months, over', '4-6 Months Out', '', `${over} - interval '6 months' - interval '3 days'`, over, true],
+      ['4-6 months, under', '4-6 Months Out', '', `${under} - interval '6 months' + interval '3 days'`, over, false],
+      // A year is over on 31 December, and the option "Late 2026" is shown as "Late 2026 / 2027".
+      ['late, over', `Late ${year - 3}`, '', `make_timestamptz(${year - 3}, 6, 1, 0, 0, 0)`, old, true],
+      ['late, under', `Late ${year - 2}`, '', `make_timestamptz(${year - 2}, 6, 1, 0, 0, 0)`, old, false],
+      ['a trip still to come', 'Flexible Dates', `We are getting married in March ${year + 1}.`, `make_timestamptz(${year - 2}, 1, 1, 0, 0, 0)`, old, false],
+      ['a number that is not a trip', 'Flexible Dates', 'Our budget is 2090 dollars, ref 120301.', old, old, true]
+    ];
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      // The trigger would set updated_at to now on any update; an insert keeps what it's given.
+      for (const [name, dates, message, created, updated] of cases) {
+        for (const status of ['new', 'contacted']) {
+          await client.query(
+            `insert into public.inquiries (name, email, travelers, dates, message, status, created_at, updated_at)
+             values ($1, 'a@example.test', '1', $2, $3, $4, ${created}, ${updated})`,
+            [`${name} (${status})`, dates, message, status]
+          );
+        }
+      }
+      await client.query('commit');
+    } finally {
+      client.release();
+    }
+    const result = await runSweep();
+    const kept = cases.filter((c) => !c[5]).flatMap((c) => [`${c[0]} (new)`, `${c[0]} (contacted)`]);
+    assert.deepEqual((await stored()).map((r) => r.name).sort(), kept.sort());
+    assert.equal(result.openInquiries, (cases.length - kept.length / 2) * 2);
+  });
+
+  test("the sweep knows every travel window the form offers", () => {
+    const form = readFileSync(resolve(REPO_ROOT, 'src/components/InquiryForm.tsx'), 'utf8');
+    const select = form.slice(form.indexOf('name="dates"'));
+    const options = [...select.slice(0, select.indexOf('</select>')).matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(options.length, 4);
+    // A new wording needs a rule in INQUIRY_TRIP_END (server/src/auth/sweep.ts), and here.
+    for (const option of options) assert.match(option, /^(Next 3 Months|4-6 Months Out|Late 20\d\d|Flexible Dates)$/);
   });
 });
 
@@ -565,6 +618,31 @@ describe('new-enquiry notifications', () => {
       const on = readNotifyConfig({ RESEND_API_KEY: 're_x', NOTIFY_EMAIL_TO: 'owner@example.test', PUBLIC_SITE_URL: 'https://x.example/' });
       assert.equal(on?.from, 'onboarding@resend.dev', 'a bare address: the brand name goes in front at send time');
       assert.equal(on?.siteUrl, 'https://x.example');
+      assert.deepEqual(on?.to, ['owner@example.test']);
+    } finally {
+      warn.mock.restore();
+    }
+  });
+
+  test('NOTIFY_EMAIL_TO: several addresses; a bad one is named by position, never printed', () => {
+    const warn = mock.method(console, 'warn', () => undefined);
+    const read = (to: string) => readNotifyConfig({ RESEND_API_KEY: 're_x', NOTIFY_EMAIL_TO: to })?.to;
+    const warnings = () => warn.mock.calls.map((c) => c.arguments.join(' '));
+    try {
+      assert.deepEqual(read('a@x.example, b@y.example ,'), ['a@x.example', 'b@y.example']);
+      assert.deepEqual(read('Front Desk <a@x.example>,b@y.example'), ['Front Desk <a@x.example>', 'b@y.example']);
+      assert.deepEqual(read('a@x.example,A@X.example'), ['a@x.example'], 'no repeats');
+      assert.deepEqual(warnings(), []);
+
+      assert.deepEqual(read('a@x.example, secret-typo.example, b@y.example'), ['a@x.example', 'b@y.example'], 'the good ones still work');
+      assert.equal(warnings().length, 1);
+      assert.match(warnings()[0], /address 2 of 3/);
+
+      for (const bad of ['nobody', 'a@b', 'a b@x.example', '<a@x.example', 'a@x.example>', 'a@x.example; b@y.example']) {
+        assert.equal(read(bad), undefined, `${bad}: off`);
+      }
+      assert.ok(warnings().some((w) => /no valid address/.test(w)));
+      for (const text of ['secret-typo', 'nobody', '@']) assert.ok(!warnings().join('\n').includes(text), `${text} in the logs`);
     } finally {
       warn.mock.restore();
     }
@@ -587,7 +665,7 @@ describe('new-enquiry notifications', () => {
     const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/emails`;
     try {
       const send = resendSender(
-        { resendApiKey: 're_test_key', to: 'owner@example.test', from: 'onboarding@resend.dev', siteUrl: null },
+        { resendApiKey: 're_test_key', to: ['owner@example.test', 'second@example.test'], from: 'onboarding@resend.dev', siteUrl: null },
         endpoint
       );
       await send({ subject: 'S', text: 'T', senderName: BRAND.name });
@@ -595,7 +673,7 @@ describe('new-enquiry notifications', () => {
       assert.ok(seen[0].headers['idempotency-key']);
       assert.deepEqual(JSON.parse(seen[0].body), {
         from: `${BRAND.name} <onboarding@resend.dev>`,
-        to: 'owner@example.test',
+        to: ['owner@example.test', 'second@example.test'],
         subject: 'S',
         text: 'T'
       });

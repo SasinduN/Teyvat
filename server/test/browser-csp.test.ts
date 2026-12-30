@@ -23,6 +23,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { after, before, describe, test } from 'node:test';
 
 import { createApp } from '../src/app';
+import { legalSite } from '../src/legal';
 import { pool } from '../src/db';
 import { memoryStore } from '../src/media/store';
 import { findChrome, launchChrome, type Chrome, type Page } from './chrome';
@@ -225,6 +226,7 @@ describe('Content-Security-Policy in a real browser', { skip }, () => {
       ['/journal/ultimate-ella-guide', `document.querySelector('main article')`],
       ['/about', `document.querySelector('[data-inline-inquiry] form')`],
       ['/photo-credits', `document.querySelector('[data-photo-credits]')`],
+      ['/privacy', `document.querySelector('[data-legal] h2')`],
       // Redesign PR 3's pages; /explore's map tiles and Leaflet stylesheet once scrolled to.
       ['/explore', `document.querySelector('#explore-map')`],
       ['/plan', `document.querySelector('#planner form')`],
@@ -239,7 +241,8 @@ describe('Content-Security-Policy in a real browser', { skip }, () => {
       // Every indexed page below home adds its breadcrumbs, and the list pages an ItemList.
       const ld = await page.evaluate<string[]>(`[...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent)['@type'])`);
       const lists = ['/tours', '/destinations', '/experiences', '/journal'].includes(path) || path.startsWith('/tours/category/');
-      const unlisted = path.startsWith('/unsubscribe') || path === '/no-such-page';
+      // A legal page is noindex while its text is a draft (server/src/legal.ts).
+      const unlisted = path.startsWith('/unsubscribe') || path === '/no-such-page' || (path === '/privacy' && legalSite().state.privacy !== 'published');
       // A tour and a destination add what they're about (TouristTrip, TouristDestination).
       const entity = /^\/tours\/(?!category\/)[^/]+$/.test(path) ? ['TouristTrip'] : /^\/destinations\/[^/]+$/.test(path) ? ['TouristDestination'] : [];
       const expected = unlisted ? ['TravelAgency'] : lists ? ['TravelAgency', 'BreadcrumbList', 'ItemList'] : ['TravelAgency', 'BreadcrumbList', ...entity];

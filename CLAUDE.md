@@ -58,6 +58,11 @@ this file or anywhere else in git.
 | BT | The client's logo, three colour themes, the new font mix (`docs/plans/brand-themes.md`): PR A the logo and fonts (colours stay Emerald); PR B the themes and the admin picker | done (#72, #73) |
 | CI2 | CI's Postgres image from the Actions cache, pinned by digest (`PG_IMAGE_DIGEST`), pulled from three registries only on a miss: no more runs lost to pull limits | done (#74) |
 | AP | Admin → Appearance (handoff Task 7): the theme picker as a top-bar panel, plus a default mode for first visits (`site_settings.default_mode`, 0033) | done (#76) |
+| BE | Booking emails (handoff Task 13): the traveller and the business get separate ones (0034), several `NOTIFY_EMAIL_TO` addresses, Admin → Bookings' Delete | done (#80) |
+| LP | Legal pages (handoff Task 13): `/privacy` and `/terms`, drafts hidden in production until the client's questions are answered | done (#81) |
+| LA | The client's answers in the legal pages, open enquiries and bookings deleted 12 months after the last change and the trip, no licence claims (handoff Task 14) | done (#82) |
+| AD | Ad measurement (handoff Task 12, Part B): the Meta Pixel behind a consent banner, and campaign labels on enquiries and tour booking requests (0035) | done (#83) |
+| PI | Phone photos (handoff Task 15, Part A): about 200 kB at most on screens under 768 px, for uploads and photo sets (`media_phone_files`, 0036, `npm run images:phone-files`) | done (#84) |
 | SSR | Server-rendered first screens (`docs/plans/server-rendered-headers.md`): PR 1 the plumbing and home; PR 2 every other page's header | in review (PR 1) |
 
 Update the Status column when a phase lands.
@@ -77,6 +82,8 @@ Update the Status column when a phase lands.
     (`src/admin/components/ImagePicker.tsx`): upload, library or URL.
   - Nothing is deleted from R2 automatically; only a library delete removes
     an object.
+  - Public photos go through `TravelImage`: on phones it offers only a photo's phone files
+    (`shared/phone-photos.ts`), and the head's preload must match it (`browser-phone-photos`, `phone-files`).
   - Image URLs must be on the allow-list in `shared/image-hosts.ts` (Unsplash,
     R2's custom domain `images.` on the brand's domain, the R2 origin, and
     `R2_PREVIOUS_PUBLIC_BASE_URL`'s during a move). The same list builds the CSP's
@@ -117,8 +124,8 @@ Update the Status column when a phase lands.
     headings and the wordmark (`--font-heading`, `--font-wordmark`); Allura 400 only for
     accent words (`--font-accent`). A new weight is a new `@font-face`.
   - Preloaded (`index.html`): DM Sans 400 and Playfair 600 (without Playfair's, every page's
-    LCP came later in Lighthouse). Not Allura: preloading it cost the home page more than it
-    gave; it swaps in over its measured fallback instead.
+    LCP came later in Lighthouse). Not Allura, which swaps in over its measured
+    fallback, except on home: Express preloads it with the server's first screen (`accentFontPreload`).
   - One heading weight ships: headings have `font-synthesis-weight: none` (a `font-bold`
     heading uses 600, never a faked bold) and lining figures.
   - **Accent words** go only through `<Accent>` (`.te-accent`): in a heading, at most 24
@@ -192,6 +199,13 @@ Update the Status column when a phase lands.
     sources are in the audit. National parks stays out: the sources disagree.
   - `npm run screenshots -- --live-photos <site URL>`: the scratch databases have no
     R2 rows, so without it both versions show the seed's stock photos.
+- **Ads:** the Meta Pixel runs only with `META_PIXEL_ID`, a published `/privacy` (in production) and the
+  visitor's "Accept" (`src/lib/consent.ts`, `meta-pixel.ts`, `AdTracking.tsx`, its own chunk). Never on `/admin`
+  or `/unsubscribe` (`adsAllowedOn`, `shared/ad-tracking.ts`): the CSP there has no Meta host either.
+  - An event is a name only: no parameters, no advanced matching. A form says what happened with
+    `announceAdEvent` and never calls `fbq` itself. A new event changes `shared/legal/privacy.ts` too.
+  - `utm_*` labels (`shared/campaign.ts`, 0035) are saved without the pixel or consent; click IDs never are.
+  - Tests always stub Meta's hosts. `ads.test`, `browser-ads`.
 - **Dialogs** (enquiry, search, hidden gem, photo story, the phone menu)
   use `useModalFocus`: focus trapped, Escape closes, the page behind inert
   and not scrolling. `html { scrollbar-gutter: stable }` keeps the
@@ -487,6 +501,14 @@ Update the Status column when a phase lands.
   - Internal links (`browser-links`): a tour links each stop whose destination is published and
     its published categories; a category lists "Places on these tours" (at most six); a
     destination "Tours that visit <name>" (at most four) and When to go. Only published targets.
+  - **Legal pages** (`/privacy`, `/terms`; `shared/legal/`, `server/src/legal.ts`): the text is in
+    the repo and changes by PR. While it has a `{ confirm: … }` question (or `CLIENT TO CONFIRM`
+    typed anywhere) it's a draft: in production the page and `GET /api/legal/:page` are 404s, with
+    no footer link; elsewhere it's readable and `noindex`. Only the server imports the texts, so a
+    draft is never in the public JavaScript. A URL in Admin → Settings wins in the footer. **A change
+    to what's collected, stored, deleted or sent elsewhere changes `privacy.ts` in the same PR.**
+    `legal.test`, `browser-legal`.
+    **The company has no tourism licence yet:** nothing may say or suggest it has (`licence-claims`).
   - **The first screen is server-rendered** (`docs/plans/server-rendered-headers.md`; home only in
     PR 1): Express puts the Navbar and the page's header inside `#root[data-ssr]`, rendered by the
     app's own components (`src/ssr/first-screen.tsx`, built into `dist/.ssr/`, never served) from
@@ -668,8 +690,10 @@ Agreed, not started. Each one gets its own plan first.
   file outside `docs/`. Contact details come only from Admin → Settings; seeds
   hold obviously fake ones. Emails take only their sender *name* from the brand:
   the address stays NOTIFY_EMAIL_FROM's.
-- **`BOOKINGS_ENABLED` stays off in production** until there's a privacy policy
-  and real vehicle capacities.
+- **`BOOKINGS_ENABLED` must be off in production** until there's a privacy policy
+  and real vehicle capacities. This is the rule, not a report of what's set: the audit
+  of 23 Nov 2026 found it **on**, and `/booking` still answered 200 on 27 Dec. Check
+  `features.bookings` in the site's `/api/content` before saying which it is.
 - **Never log request data.** `errorHandler` logs errors through
   `describeForLog` (no Postgres `detail`, no request bodies). Enquiry names,
   emails and messages must never reach the logs.
@@ -695,6 +719,7 @@ Agreed, not started. Each one gets its own plan first.
   - `SITE_INDEXABLE`: `true` opens the site to search engines. Unset or
     anything else keeps them out (robots.txt `Disallow: /`, `noindex` on
     every page, no sitemap, no `llms.txt`). Launch checklist item 21.
+  - `META_PIXEL_ID`: the Meta Pixel's ID (digits). Unset or invalid: no pixel, no banner. Launch checklist item 25.
   - `BOOKINGS_ENABLED`: `true` turns booking requests on. Unset or anything
     else keeps them off (the page and API are 404s). Launch checklist item 24.
 - **The local API runs on port 8081**, because Apache holds 8080. Vite proxies

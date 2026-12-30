@@ -3,7 +3,11 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import App, { firstScreenPage } from "./App";
 import { fetchSiteContent } from "@/lib/api/content";
+import { captureCampaign } from "@/lib/campaign";
 import { queryClient, queryKeys } from "@/lib/queryClient";
+
+// Before the router renders: an old link's redirect drops the query.
+captureCampaign();
 
 /** How long the server's first screen may wait for the app before the app renders anyway. */
 const FIRST_SCREEN_WAIT_MS = 10_000;

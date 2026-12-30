@@ -15,9 +15,10 @@ import express, { type Express } from 'express';
 import { API_ROUTES } from '../../shared/api';
 import { sameOrigin } from './auth/middleware';
 import { canonicalHost } from './canonical-host';
-import { bookingsEnabled, isProduction, notifyConfig, siteConfig, type SiteConfig } from './env';
+import { bookingsEnabled, metaPixelId, isProduction, notifyConfig, siteConfig, type SiteConfig } from './env';
 import { createNotifier, OFF, resendSender, type Notifier } from './inquiries/notify';
 import { loadBrand } from './brand';
+import { legalSite, type LegalSite } from './legal';
 import { errorHandler, sendError } from './http';
 import { mediaFromEnv, type MediaConfig } from './media/media';
 import { adminRouter } from './routes/admin';
@@ -28,9 +29,10 @@ import { healthRouter } from './routes/health';
 import { imageCreditsRouter } from './routes/image-credits';
 import { inquiriesRouter } from './routes/inquiries';
 import { newsletterRouter } from './routes/newsletter';
+import { legalRouter } from './routes/legal';
 import { mediaRouter } from './routes/media';
 import { pagesRouter } from './pages/pages';
-import { firstScreen } from './pages/first-screen';
+import { accentFont, firstScreen } from './pages/first-screen';
 import { securityHeaders } from './security-headers';
 
 /**
@@ -64,6 +66,10 @@ export interface AppOptions {
   site?: SiteConfig;
   /** Booking requests on or off. Defaults to `BOOKINGS_ENABLED`; tests pass their own. */
   bookings?: boolean;
+  /** The legal pages' texts and states. Defaults to `shared/legal/`, drafts hidden in production; tests pass their own. */
+  legal?: LegalSite;
+  /** The Meta Pixel's ID, or null for none. Defaults to `META_PIXEL_ID`; tests pass their own. */
+  metaPixelId?: string | null;
   /**
    * The origin every page request on another host is sent to with a 301
    * (`canonical-host.ts`). Defaults to `PUBLIC_SITE_URL`, the same origin as the
@@ -78,6 +84,12 @@ export function createApp(options: AppOptions = {}): Express {
 
   app.locals.media = options.media === undefined ? mediaFromEnv() : options.media;
   app.locals.bookings = options.bookings ?? bookingsEnabled;
+  const legal = options.legal ?? legalSite();
+  app.locals.legal = legal;
+  // The pixel waits for the privacy policy: `hidden` is production without a finished one.
+  const pixel = options.metaPixelId === undefined ? metaPixelId : options.metaPixelId;
+  if (pixel && legal.state.privacy === 'hidden') console.warn('[ads] ad tracking is off: META_PIXEL_ID is set, but the privacy policy is not published yet.');
+  app.locals.metaPixelId = pixel && legal.state.privacy !== 'hidden' ? pixel : null;
   app.locals.notifier =
     options.notifier ??
     (notifyConfig
@@ -97,7 +109,7 @@ export function createApp(options: AppOptions = {}): Express {
   app.disable('x-powered-by');
 
   // CSP, nosniff, framing, referrer and HSTS on every response.
-  app.use(securityHeaders(app.locals.media as MediaConfig | null));
+  app.use(securityHeaders(app.locals.media as MediaConfig | null, Boolean(app.locals.metaPixelId)));
 
   // www and *.up.railway.app pages: a 301 to PUBLIC_SITE_URL. Never /api (the healthcheck).
   app.use(canonicalHost(options.canonicalOrigin === undefined ? siteConfig.url : options.canonicalOrigin));
@@ -111,6 +123,7 @@ export function createApp(options: AppOptions = {}): Express {
 
   app.use('/api', healthRouter);
   app.use('/api', contentRouter);
+  app.use('/api', legalRouter);
   app.use('/api', newsletterRouter);
   app.use('/api', authRouter);
   // Before the admin router, which would otherwise run requireAdmin a second
@@ -173,7 +186,10 @@ export function createApp(options: AppOptions = {}): Express {
         template: readFileSync(CLIENT_INDEX, 'utf8'),
         site: options.site ?? siteConfig,
         bookings: app.locals.bookings as boolean,
-        firstScreen: firstScreen(FIRST_SCREEN_RENDERER)
+        legal: app.locals.legal as LegalSite,
+        metaPixelId: app.locals.metaPixelId as string | null,
+        firstScreen: firstScreen(FIRST_SCREEN_RENDERER),
+        accentFont: accentFont(CLIENT_DIST)
       })
     );
   } else if (isProduction) {

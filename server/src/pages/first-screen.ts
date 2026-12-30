@@ -9,9 +9,11 @@
  * never a broken page.
  */
 import { pathToFileURL } from 'node:url';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import type { SiteContentPayload } from '../../../shared/api';
+import { escapeHtml } from '../../../shared/html';
 import { describeForLog } from '../http';
 
 type Renderer = (path: string, payload: SiteContentPayload) => string | null;
@@ -28,6 +30,31 @@ export function injectFirstScreen(html: string, markup: string): string {
   const at = html.indexOf(EMPTY_ROOT);
   if (at === -1) return html;
   return `${html.slice(0, at)}<div id="root" data-ssr>${markup}</div>${html.slice(at + EMPTY_ROOT.length)}`;
+}
+
+/** The accent font as `src/styles/fonts.css` names it: the key of its built file in Vite's manifest. */
+const ACCENT_FONT = 'node_modules/@fontsource/allura/files/allura-latin-400-normal.woff2';
+
+/** The accent font's address in the build at `clientDist`, the file the stylesheet asks for; null without one. */
+export function accentFont(clientDist: string): string | null {
+  try {
+    const manifest = JSON.parse(readFileSync(join(clientDist, '.vite', 'manifest.json'), 'utf8')) as Record<string, { file?: string }>;
+    const file = manifest[ACCENT_FONT]?.file;
+    return file ? `/${file}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The head's preload of the accent font, when the first screen has accent words. Without it the
+ * font lands after the first paint, React's copy of the headline is slightly larger than the
+ * server's, and Chrome counts that copy as a new, later LCP (`docs/plans/hydrate-home.md`).
+ * `crossorigin` because the stylesheet's own request has it: otherwise the file is fetched twice.
+ */
+export function accentFontPreload(markup: string, font: string | null): string {
+  if (!font || !/<[a-z][^>]*\sclass="(?:[^"]*\s)?te-accent[\s"]/.test(markup)) return '';
+  return `\n<link rel="preload" as="font" type="font/woff2" href="${escapeHtml(font)}" crossorigin>`;
 }
 
 export interface FirstScreen {

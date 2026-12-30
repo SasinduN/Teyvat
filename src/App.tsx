@@ -39,6 +39,7 @@ const PlanPage = lazy(() => import('@/pages/PlanPage').then((m) => ({ default: m
 const BookingPage = lazy(() => import('@/pages/BookingPage').then((m) => ({ default: m.BookingPage })));
 const JournalPage = lazy(() => import('@/pages/JournalPage').then((m) => ({ default: m.JournalPage })));
 const PhotoCreditsPage = lazy(() => import('@/pages/PhotoCreditsPage').then((m) => ({ default: m.PhotoCreditsPage })));
+const LegalPage = lazy(() => import('@/pages/LegalPage').then((m) => ({ default: m.LegalPage })));
 const WishlistPage = lazy(() => import('@/pages/WishlistPage').then((m) => ({ default: m.WishlistPage })));
 const UnsubscribePage = lazy(() => import('@/pages/UnsubscribePage').then((m) => ({ default: m.UnsubscribePage })));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
@@ -107,6 +108,9 @@ export function App() {
             <Route path="journal/:slug" element={<ArticlePage />} />
             <Route path="about" element={<AboutPage />} />
             <Route path="photo-credits" element={<PhotoCreditsPage />} />
+            {/* A 404 in production until the text is finished (LegalPage, and the server). Keyed: two pages, one component. */}
+            <Route path="privacy" element={<LegalPage key="privacy" page="privacy" />} />
+            <Route path="terms" element={<LegalPage key="terms" page="terms" />} />
             <Route path="wishlist" element={<WishlistPage />} />
             <Route path="unsubscribe" element={<UnsubscribePage />} />
             <Route path="*" element={<NotFoundPage />} />

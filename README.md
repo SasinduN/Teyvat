@@ -184,6 +184,7 @@ npm run build && npm start     # everything on http://localhost:8081
 | `npm run brand:audit` | Read-only: table, id and column of rows that still name an earlier brand or the placeholder, never the text (`--prod`) |
 | `npm run media:rebase` | Move stored image URLs, the media library and the photo credits to a new R2 base (`--from`, `--to`, `--dry-run`, `--verify-files`, `--prod`). Safe to run twice. [`docs/runbooks/move-r2-to-client.md`](docs/runbooks/move-r2-to-client.md) |
 | `npm run images:import` | Copy the Wikimedia photos the content uses into R2 and repoint rows and credits (`--dry-run`, `--prod`) |
+| `npm run images:phone-files` | Make the smaller phone versions (about 200 kB at most) of library photos that have none (`--dry-run`, `--prod`). Only adds files; safe to run twice |
 | `npm run content:import` | Researched destinations and attractions (`scripts/content/places.json`) into the database as drafts, photos to R2 with credits; never overwrites an admin's edit (`--dry-run`, `--prod`, `--skip-photos`) |
 
 These four use the local database. **`--prod`** runs one against production
@@ -359,19 +360,29 @@ the CSP below).
 - **Collected:** what the visitor types into the form, and when.
 - **Visible to:** signed-in admins only.
 - **Kept:** closed enquiries are deleted 12 months after closing, spam after
-  30 days, and open ones until someone closes or deletes them. An admin can
+  30 days, and open ones 12 months after their last change or the end of the
+  travel window, whichever is later. An admin can
   delete any enquiry at any time.
 - **IP addresses** are kept only by the rate limit, apart from the enquiry,
   for 24 hours.
 - **Logs:** they never contain names, emails or messages. Errors are logged
   by code only.
 
+**Ads** (`shared/campaign.ts`, `src/lib/meta-pixel.ts`): an enquiry or tour booking
+request keeps the four `utm_*` labels its visit started with, never a click ID.
+That needs no consent and sends nothing anywhere. The Meta Pixel is separate: only
+with `META_PIXEL_ID`, only after "Accept", never on `/admin` or `/unsubscribe`, and
+it's told event names only (`PageView`, `Lead`, `Contact`, `Schedule`).
+
 **Booking requests** (when `BOOKINGS_ENABLED`; `docs/BOOKING_DATABASE.md`):
 contact details and the places sent (GPS coordinates only if the traveller
 pressed the button), seen by admins and, for 30 days, by the browser that
 sent them. Requests that ended (completed, declined, cancelled) are deleted
-12 months after their last change; open ones stay until staff close them. The
-rate limits keep IP addresses for 24 hours. Status emails go through Resend.
+12 months after their last change; open ones 12 months after their last change
+or the trip, whichever is later (never while a trip is still to come). The
+rate limits keep IP addresses for 24 hours. Staff can delete a request at any
+time (*Admin → Bookings*), with its history and waiting emails. Status emails go
+through Resend, a separate one each to the traveller and to `NOTIFY_EMAIL_TO`.
 
 ---
 
@@ -479,7 +490,7 @@ point-in-time recovery).
   no `sslmode`: its traffic never leaves Railway's private network. It logs a
   warning at start-up if given anything else.
 - The scripts that reach production from a laptop with `--prod`
-  (`admin:create`, `images:audit`, `brand:audit`, `images:import`, `content:import`, `media:rebase`) read
+  (`admin:create`, `images:audit`, `brand:audit`, `images:import`, `images:phone-files`, `content:import`, `media:rebase`) read
   `PROD_DATABASE_URL`: the Postgres service's `DATABASE_PUBLIC_URL` with
   `?sslmode=require`. That is encrypted but not authenticated, because
   Railway's proxy certificate is self-signed.
@@ -516,10 +527,11 @@ point-in-time recovery).
 | `NPM_CONFIG_PRODUCTION` | `false` (otherwise `npm ci` skips the build tools) |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL` | image uploads: all five or none |
 | `R2_PREVIOUS_PUBLIC_BASE_URL` | only during a move of R2: the old base, still allowed for images (`docs/runbooks/move-r2-to-client.md`) |
-| `RESEND_API_KEY`, `NOTIFY_EMAIL_TO` (+ optional `NOTIFY_EMAIL_FROM`) | new-enquiry emails |
+| `RESEND_API_KEY`, `NOTIFY_EMAIL_TO` (+ optional `NOTIFY_EMAIL_FROM`) | new-enquiry emails, and booking emails while bookings are on. `NOTIFY_EMAIL_TO` takes several addresses, separated by commas |
 | `PUBLIC_SITE_URL` | the public `https://` origin, for canonical links, share previews, the sitemap, `llms.txt` and the email's link; a page asked for on any other host (www, `*.up.railway.app`) gets a 301 to it, `/api/*` never (unset: each request's host, no redirect) |
 | `SITE_INDEXABLE` | `true` opens the site to search engines (and serves `/sitemap.xml` and `/llms.txt`); anything else keeps them out (launch checklist item 21) |
 | `BOOKINGS_ENABLED` | `true` turns booking requests on (`/booking`, its API, the links, *Admin → Bookings*); anything else keeps them off (launch checklist item 24) |
+| `META_PIXEL_ID` | The Meta Pixel's ID (digits). Unset: no pixel, no consent banner, and no Meta host in the CSP. In production it also needs `/privacy` published (launch checklist item 25) |
 | `VITE_CARTO_KEY` | the map's tile key. Read when the client is **built**, so a change needs a redeploy |
 
 Don't set `PORT`; Railway injects it.
