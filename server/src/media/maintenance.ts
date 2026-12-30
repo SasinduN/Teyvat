@@ -58,6 +58,8 @@ export async function auditImages(db: Queryable, origins: readonly string[]): Pr
 export interface RebaseResult {
   /** `media` rows: every upload, and every width of every photo set (0020). */
   media: number;
+  /** Their phone files (`media_phone_files`, 0036). */
+  phoneFiles: number;
   /** "table.column" -> rows changed. */
   columns: Record<string, number>;
   /** `image_credits` rows moved: a credit is keyed by its photo's URL. */
@@ -130,6 +132,10 @@ export async function rebaseMedia(db: Queryable, fromBase: string, toBase: strin
     `update public.media set url = $2 || substr(url, length($1) + 1) where starts_with(url, $1)`
   );
 
+  const phoneFiles = await moved(
+    `update public.media_phone_files set url = $2 || substr(url, length($1) + 1) where starts_with(url, $1)`
+  );
+
   const columns: Record<string, number> = {};
   for (const c of STORED_IMAGE_COLUMNS) {
     columns[`${c.table}.${c.column}`] = await moved(
@@ -164,7 +170,7 @@ export async function rebaseMedia(db: Queryable, fromBase: string, toBase: strin
       )
       .then((r) => r.rowCount ?? 0);
   }
-  return { media, columns, credits, creditsAlreadyMoved: rows[0].n, imports };
+  return { media, phoneFiles, columns, credits, creditsAlreadyMoved: rows[0].n, imports };
 }
 
 const quoteIdent = (name: string): string => `"${name.replace(/"/g, '""')}"`;
@@ -232,7 +238,7 @@ export async function urlsUnder(db: Queryable, base: string): Promise<string[]> 
   const prefix = `${normaliseBaseUrl(base)}/`;
   const urls = new Set<string>();
   for (const img of await storedImages(db)) if (img.url.startsWith(prefix)) urls.add(img.url);
-  for (const table of ['media', 'image_credits']) {
+  for (const table of ['media', 'media_phone_files', 'image_credits']) {
     const { rows } = await db.query<{ url: string }>(`select url from public.${table} where starts_with(url, $1)`, [prefix]);
     for (const { url } of rows) urls.add(url);
   }

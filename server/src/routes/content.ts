@@ -34,6 +34,7 @@ import { sendText } from '../compress';
 import { publicStopsByTour } from '../tour-stops';
 import { publicCategoryIdsByTour } from '../tour-categories';
 import { photoResolver } from '../../../shared/public-photos';
+import { loadPhoneSrcSets } from '../media/phone-files';
 import { loadPhotoSets } from '../media/photo-sets';
 import photographs from '../../../shared/travel-photos.json';
 
@@ -152,7 +153,7 @@ contentRouter.get(
       selectPublished<TourCategoryRow>('tour_categories'),
       publicCategoryIdsByTour(pool)
     ]);
-    const photoSets = await loadPhotoSets(pool);
+    const [photoSets, phoneSrcSets] = await Promise.all([loadPhotoSets(pool), loadPhoneSrcSets(pool)]);
     const { resolvedPhoto, publicPhoto, publicGallery, photoStoryLocation, photoStoryCopy } = photoResolver(photoSets);
 
     const legal = req.app.locals.legal as LegalSite;
@@ -176,6 +177,7 @@ contentRouter.get(
       siteSettings,
       imageCredits,
       photoSets,
+      phoneSrcSets: {},
       features: {
         bookings: req.app.locals.bookings === true,
         legal: { privacy: legal.state.privacy === 'published', terms: legal.state.terms === 'published' },
@@ -209,6 +211,7 @@ contentRouter.get(
     for (const row of payload.destinations) for (const image of row.gallery) used.add(image);
     for (const row of payload.attractions) if (row.image) used.add(row.image);
     for (const row of payload.tourCategories) if (row.image) used.add(row.image);
+    payload.phoneSrcSets = Object.fromEntries(Object.entries(phoneSrcSets).filter(([url]) => used.has(url)));
     payload.imageCredits = payload.imageCredits
       .map(credit => ({ ...credit, url: resolvedPhoto(credit.url) }))
       .filter(credit => used.has(credit.url));

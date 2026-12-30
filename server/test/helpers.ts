@@ -58,7 +58,7 @@ export async function assertConnectedToTestDatabase(): Promise<void> {
 
 /** `media` too: its `uploaded_by` references `users`. */
 export async function resetAuthTables(): Promise<void> {
-  await pool.query('truncate public.login_attempts, public.sessions, public.media, public.users');
+  await pool.query('truncate public.login_attempts, public.sessions, public.media, public.media_phone_files, public.users');
 }
 
 const CONTENT_TABLES = [

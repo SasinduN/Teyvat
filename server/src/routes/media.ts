@@ -11,6 +11,7 @@ import express, { Router, type Request } from 'express';
 
 import type { MediaItem, MediaLibraryPayload, MediaUsage } from '../../../shared/api';
 import { SNIFF_BYTES, sniffImage, SVG_REFUSED, TYPE_REFUSED } from '../../../shared/image-sniff';
+import { MAX_PHONE_FILE_BYTES, MAX_PHONE_WIDTH } from '../../../shared/phone-photos';
 import { PRIMARY_WIDTH } from '../../../shared/photo-assets';
 import { requireAdmin, sessionOf } from '../auth/middleware';
 import { pool } from '../db';
@@ -24,6 +25,7 @@ import {
   usageOf,
   type MediaConfig
 } from '../media/media';
+import { phoneFileKeys, phoneFileType, storePhoneFile } from '../media/phone-files';
 
 export { MAX_UPLOAD_BYTES };
 
@@ -126,6 +128,37 @@ mediaRouter.post(
   })
 );
 
+/**
+ * One phone file of an upload (`shared/phone-photos.ts`), which the admin's browser makes and sends
+ * after the photo itself. Never replaces one: a width the photo already has is a 409.
+ */
+mediaRouter.post(
+  '/admin/media/:id/phone-files',
+  express.raw({ type: () => true, limit: MAX_PHONE_FILE_BYTES }),
+  asyncRoute(async (req, res) => {
+    const media = requireMedia(req);
+    const id = typeof req.params.id === 'string' ? req.params.id : '';
+    const text = queryString(req, 'width');
+    const width = /^\d{1,4}$/.test(text) ? Number(text) : 0;
+    if (width < 1 || width > MAX_PHONE_WIDTH) throw new ApiError('bad_request', 'Say how wide the file is.');
+    const bytes: unknown = req.body;
+    if (!(bytes instanceof Buffer) || bytes.length === 0) throw new ApiError('bad_request', 'The upload was empty.');
+    if (!phoneFileType(bytes)) throw new ApiError('unsupported_media_type', TYPE_REFUSED);
+
+    const { rows } = await pool.query<{ id: string }>('select id from public.media where id::text = $1', [id]);
+    if (!rows[0]) throw new ApiError('not_found', 'That image is no longer in the library.');
+    let added: boolean;
+    try {
+      added = await storePhoneFile(pool, media, rows[0].id, width, bytes);
+    } catch (error) {
+      console.error('[media] storing a phone file failed:', (error as Error).message);
+      throw new ApiError('bad_gateway', 'The image couldn’t be stored. Try again.');
+    }
+    if (!added) throw new ApiError('conflict', 'This image already has that size.');
+    res.status(204).end();
+  })
+);
+
 /** The library, newest first. Works without R2: it reads the database. */
 mediaRouter.get(
   '/admin/media',
@@ -201,8 +234,10 @@ mediaRouter.delete(
         ? [{ key: row.key }]
         : (await client.query<{ key: string }>('select key from public.media where photo_key = $1 for update', [row.photo_key])).rows;
 
+      const phoneKeys = await phoneFileKeys(client, set.map(({ key }) => key));
+
       try {
-        for (const { key } of set) await media.store.delete(key);
+        for (const key of [...phoneKeys, ...set.map((file) => file.key)]) await media.store.delete(key);
       } catch (error) {
         console.error('[media] delete from R2 failed:', (error as Error).message);
         throw new ApiError('bad_gateway', 'Couldn’t delete it from storage. Try again.');

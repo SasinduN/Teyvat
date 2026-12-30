@@ -31,7 +31,7 @@ before(async () => {
 
 beforeEach(async () => {
   await resetContent();
-  await pool.query('truncate public.media');
+  await pool.query('truncate public.media, public.media_phone_files');
 }, HOOK_TIMEOUT);
 
 after(async () => {
