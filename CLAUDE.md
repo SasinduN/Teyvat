@@ -518,7 +518,7 @@ Update the Status column when a phase lands.
     touch `window`, `document` or storage while rendering, and per-visitor state needs a server
     snapshot (the wishlist: nothing saved; the theme toggle: both icons, CSS picks one). A failure
     sends the empty shell. `Server-Timing` on every page. `ssr.test`, `browser-ssr-no-js`,
-    `browser-ssr-handover` (identical pixels before and after, CLS 0, LCP before React).
+    `browser-ssr-handover` (identical pixels before and after; painted with its fonts, no later LCP or shift from React).
   - `GET /llms.txt` (llmstxt.org) is Markdown built per request from the
     published rows and `paths`, like the sitemap, and only when
     `SITE_INDEXABLE` is true. Row text goes through `markdownText`.

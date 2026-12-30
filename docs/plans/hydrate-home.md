@@ -151,3 +151,23 @@ headline early either way.
 
 1. Option 2, as recommended?
 2. Is a first paint about 0.2 s later on slow 4G acceptable, for a final LCP about 1.4 s earlier?
+
+## Outcome (30 December 2026)
+
+Option 2 was approved and built in #79. **It made the late LCP rare, not impossible:** 2 of 78 phone
+loads with the CPU 4× slower, locally (the 22 runs above were too few to show it). In the one that was
+recorded, the font files had arrived by about 490 ms, but the first paint, at 884 ms, still used a
+fallback font.
+
+**What is no longer promised:** that no visitor gets a late LCP. When a font is applied after the first
+paint, React's headline still counts again. That visitor sees the headline early all the same, and the
+score is no worse than when every headline waited for React.
+
+**What `browser-ssr-handover` checks instead:**
+
+- When the first paint uses the page's fonts, React taking over adds no later LCP and no shift.
+- For a whole load with nothing held, total CLS is under 0.01. Text can move 4 to 7 px when a DM Sans
+  weight that isn't preloaded arrives.
+- The late LCP does come back when the accent font arrives after the first paint.
+
+**Hydration stays the fallback,** for the reasons under "When to come back to hydration".

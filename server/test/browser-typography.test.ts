@@ -138,13 +138,15 @@ describe('type on every page type, in Chrome', { skip, timeout: 6 * 60_000 }, ()
     await page.evaluate('document.fonts.ready.then(() => true)');
   }
 
-  test('preloads: the body weight and the heading serif, never the script; no font host', async () => {
+  test('preloads: the body weight and the heading serif, and the script on home only; no font host', async () => {
     const fontPreloads = (html: string) => [...html.matchAll(/<link[^>]*rel="preload"[^>]*as="font"[^>]*>/g)].map((m) => m[0]);
-    for (const path of ['/', '/tours']) {
+    const everywhere = ['dm-sans-latin-400-normal-', 'playfair-display-latin-600-normal-'];
+    // Home's headline is in the server's HTML, so its accent font is preloaded there (accentFontPreload).
+    for (const [path, files] of [['/', ['allura-latin-400-normal-', ...everywhere]], ['/tours', everywhere]] as const) {
       const html = await (await fetch(`${app.baseUrl}${path}`)).text();
-      const preloads = fontPreloads(html);
-      assert.equal(preloads.length, 2, preloads.join('\n'));
-      for (const [i, file] of ['dm-sans-latin-400-normal-', 'playfair-display-latin-600-normal-'].entries()) {
+      const preloads = fontPreloads(html).sort();
+      assert.equal(preloads.length, files.length, preloads.join('\n'));
+      for (const [i, file] of files.entries()) {
         assert.match(preloads[i], new RegExp(`href="/assets/${file}[^"]+\\.woff2"`));
         assert.match(preloads[i], /crossorigin/);
       }
